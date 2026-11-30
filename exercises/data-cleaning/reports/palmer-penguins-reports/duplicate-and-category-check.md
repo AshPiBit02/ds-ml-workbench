@@ -1,4 +1,11 @@
 # Duplicate and Category Check Report
-1. There is no any exact duplicate data in the dataset.
-2. There are three unique values('Adelie', 'Gentoo', 'Chinstrap') in the species column having frequencies 152(Adelie), 124(Gentoo), and 68(Chinstrap), also three unique values in the island column having frequenicies 168(Biscore), 124(Dream), and 52(Trogersen), followed by 168(male), 165(female), and remaining unknown gender.
-3. Invalid or unknown values from categorical columns are removed in cleaned data.
+
+1. The dataset contains no exact duplicate rows across all columns.
+2. The categorical columns have consistent labels in this dataset. `species` contains Adelie, Gentoo, and Chinstrap; `island` contains Biscoe, Dream, and Torgersen. Inspect the current value counts before assuming these are the complete category sets.
+3. Invalid or unknown category values should be investigated in the source data before they are removed or normalized.
+
+## Interpretation notes
+
+- Exact duplicates are rows identical across every column. Repeated measurements or repeated values in one column are not necessarily duplicate records.
+- Category frequencies depend on the loaded dataset and should be regenerated if the source data changes.
+- Standardize whitespace and capitalization only with a documented rule. Preserve missing values and verify that category counts remain meaningful.
