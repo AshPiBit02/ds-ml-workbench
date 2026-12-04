@@ -1,21 +1,5 @@
 {
-    "sqltools.connections": [
-        {
-            "mysqlOptions": {
-                "authProtocol": "default",
-                "enableSsl": "Disabled"
-            },
-            "ssh": "Disabled",
-            "previewLimit": 50,
-            "server": "localhost",
-            "port": 3306,
-            "driver": "MySQL",
-            "name": "SQL Local",
-            "database": "sqlfords",
-            "username": "root",
-            "password": ""
-        }
-    ],
+    "sqltools.connections": [],
     "code-runner.executorMap":{
         "sql":"mysql -u root -t sqlfords <"
     }
