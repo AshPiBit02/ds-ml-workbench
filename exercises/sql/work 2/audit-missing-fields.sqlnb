@@ -1,0 +1,56 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Find orders with missing date, customer, region, or discount information.
+
+-- %% sql
+SELECT * FROM sales_orders WHERE 
+order_date IS NULL 
+OR customer_id IS NULL 
+OR region IS NULL 
+OR discount_pct IS NULL;
+
+-- %% md
+-- # Return one row per order and create a separate indicator for each missing field.
+
+-- %% sql
+SELECT order_id,
+order_date IS NULL AS missing_date,
+customer_id IS NULL AS missing_customer,
+region IS NULL AS missing_region,
+discount_pct IS NULL AS missing_discount
+FROM sales_orders
+WHERE order_date IS NULL
+OR customer_id IS NULL
+OR region IS NULL
+OR discount_pct IS NULL;
+
+-- %% md
+-- # Then count how many orders have:
+-- 1. A missing order date
+-- 2. An unknown customer
+-- 3. An unknown region
+-- 4. A missing discount
+-- # Do not replace missing values in this audit.
+
+-- %% sql
+SELECT 
+SUM(order_date IS NULL) AS missing_order_date_count,
+SUM(customer_id IS NULL) AS missing_customer_count,
+SUM(region IS NULL) AS missing_region_count,
+SUM(discount_pct IS NULL) AS missing_discount_count
+FROM sales_orders;
+
+-- %% md
+-- # Explain why identifying a missing discount is different from deciding that it means “no discount.”
+-- A missing discount (`NULL`) means the discount information is unknown or was not recorded. It does not necessarily mean that no discount was applied.
+--
+-- A value of `0` means that the discount is known and confirmed to be zero. In contrast, `NULL` indicates that the value is missing, unavailable, or not yet entered.
+--
+-- Treating a missing discount as "no discount" can lead to incorrect analysis because it assumes information that is not actually present in the data.
+--
+-- For example:
+--
+-- - `discount = 0` → No discount was applied.
+-- - `discount IS NULL` → It is unknown whether a discount was applied.
+--
+-- Therefore, missing values should be identified and investigated before deciding how they should be handled in analysis or reporting.
