@@ -1,0 +1,31 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% sql
+CREATE TABLE sales_orders (
+    order_id INT,
+    order_date DATE,
+    customer_id VARCHAR(10),
+    region VARCHAR(20),
+    category VARCHAR(50),
+    quantity INT,
+    unit_price DECIMAL(10, 2),
+    discount_pct DECIMAL(5, 2),
+    status VARCHAR(20)
+);
+
+INSERT INTO sales_orders (order_id, order_date, customer_id, region, category, quantity, unit_price, discount_pct, status) VALUES
+(201, '2026-01-03', 'C01', 'North', 'Electronics', 2, 50.00, 0.10, 'paid'),
+(202, '2026-01-04', 'C02', 'South', 'Home', 1, 80.00, NULL, 'paid'),
+(203, '2026-01-08', 'C03', 'East', 'Stationery', 10, 3.00, 0.00, 'paid'),
+(204, '2026-01-11', 'C01', 'North', 'Electronics', 1, 220.00, 0.05, 'pending'),
+(205, '2026-01-13', 'C04', 'West', 'Home', 2, 35.00, 0.15, 'cancelled'),
+(206, NULL, NULL, 'North', 'Stationery', 20, 1.00, NULL, 'paid'),
+(207, '2026-01-20', 'C02', 'South', 'Electronics', 1, 50.00, 0.10, 'refunded'),
+(208, '2026-01-24', 'C05', 'East', 'Home', 2, 80.00, 0.05, 'paid'),
+(209, '2026-02-02', 'C03', 'East', 'Stationery', 5, 3.00, 0.00, 'cancelled'),
+(210, '2026-02-05', 'C06', 'West', 'Electronics', 1, 220.00, 0.10, 'paid'),
+(211, '2026-02-07', 'C01', 'North', 'Home', 1, 35.00, NULL, 'paid'),
+(212, '2026-02-12', 'C07', 'South', 'Stationery', 15, 1.00, 0.00, 'paid'),
+(213, '2026-02-15', 'C08', NULL, 'Electronics', 2, 50.00, 0.20, 'paid');
+
+-- %% sql
+SELECT * FROM sales_orders;
