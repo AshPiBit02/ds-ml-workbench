@@ -1,0 +1,26 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Find paid orders placed during January 2026. Return the order ID, date, customer, and amount before discount.
+
+-- %% sql
+SELECT order_id,order_date,customer_id,unit_price*quantity AS amount_before_discount
+FROM sales_orders
+WHERE order_date>='2026-01-01' AND order_date<'2026-02-01'
+AND status='paid';
+
+-- %% md
+-- # Then adapt the query to include all of January and February.
+
+-- %% sql
+SELECT order_id,order_date,customer_id,unit_price*quantity AS amount_before_discount
+FROM sales_orders
+WHERE order_date>='2026-01-01' AND order_date<'2026-03-01'
+AND status='paid';
+
+-- %% md
+-- # Explain what happens to the order with a missing date and why date filtering should handle it deliberately.
+-- An order with a missing date (`NULL`) will not be included in a date-range filter because SQL cannot determine whether the missing date falls within the specified period. Comparisons involving `NULL` evaluate to unknown rather than true.
+--
+-- As a result, records with missing dates are automatically excluded from date-based queries. This behaviour should be handled deliberately because missing dates may indicate data quality issues or incomplete records.
+--
+-- Depending on the business objective, orders with missing dates may need to be excluded, investigated separately, or corrected before analysis. Explicitly addressing these records helps ensure that reporting results are accurate and complete.
