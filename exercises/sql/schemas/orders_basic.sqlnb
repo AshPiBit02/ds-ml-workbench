@@ -1,3 +1,5 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% sql
 CREATE TABLE orders_basic (
     order_id INT PRIMARY KEY,
     order_date DATE,
@@ -18,4 +20,5 @@ INSERT INTO orders_basic (order_id, order_date, customer_id, product, quantity, 
 (107, '2026-02-10', 'C05', 'Backpack', 1, 48.00, 'paid'),
 (108, '2026-02-11', 'C01', 'Notebook', 2, 4.00, 'paid');
 
+-- %% sql
 SELECT * FROM orders_basic;
