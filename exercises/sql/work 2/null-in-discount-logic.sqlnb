@@ -1,0 +1,52 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Find orders where the discount is either zero or missing. Return the order ID and the original discount value.
+
+-- %% sql
+SELECT order_id,discount_pct FROM sales_orders
+WHERE discount_pct IS NULL OR discount_pct=0;
+
+-- %% md
+-- # Then write a separate query to calculate a net amount under the explicit assumption that a missing discount means zero.
+
+-- %% sql
+SELECT order_id,
+CASE 
+WHEN discount_pct=0 OR discount_pct IS NULL THEN unit_price*quantity
+ELSE unit_price*quantity*(1-discount_pct)
+END AS net_amount
+FROM sales_orders;
+
+-- %% sql
+-- Alternately
+SELECT order_id,
+unit_price*quantity*(1-COALESCE(discount_pct,0)) AS net_amount
+FROM sales_orders;
+
+-- %% md
+-- # Compare the number of rows selected by discount_pct = 0 with the number selected by discount_pct IS NULL.
+
+-- %% sql
+SELECT SUM(discount_pct=0) AS zero_discount_count,
+SUM(discount_pct IS NULL) AS null_discount_count
+FROM sales_orders;
+
+-- %% md
+-- # Explain why discount_pct = NULL does not find missing discounts.
+-- `discount_pct = NULL` does not find missing discounts because `NULL` represents an unknown or missing value in SQL. Since the actual value is unknown, SQL cannot determine whether it is equal to anything, including another `NULL`.
+--
+-- As a result, the expression:
+--
+-- ```sql
+-- discount_pct = NULL
+-- ```
+--
+-- does not evaluate to `TRUE`, so no rows are returned.
+--
+-- To test for missing values, SQL provides the `IS NULL` operator:
+--
+-- ```sql
+-- discount_pct IS NULL
+-- ```
+--
+-- This operator specifically checks whether a column contains a `NULL` value and correctly identifies records with missing discounts.

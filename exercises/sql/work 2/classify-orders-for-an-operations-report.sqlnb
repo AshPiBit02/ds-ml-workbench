@@ -1,0 +1,33 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Create a query that returns every order and a status_group calculated with CASE:
+--  * paid → completed
+--  * pending → awaiting payment
+--  * cancelled / refunded → not a completed sale
+--  * Any other status → review
+-- # Keep all source rows in the result.
+
+-- %% sql
+SELECT order_id,status,
+CASE
+WHEN status='paid' THEN 'completed'
+WHEN status='pending' THEN 'awating payment'
+WHEN status IN ('cancelled','refunded') THEN 'not a complete sale'
+ELSE 'review'
+END AS status_group
+FROM sales_orders;
+
+-- %% md
+-- # Explain why a CASE expression should include an ELSE branch when unexpected statuses are possible.
+-- A `CASE` expression should include an `ELSE` branch when unexpected or new status values may appear in the data. The `ELSE` clause acts as a fallback category for any values that do not match the specified `WHEN` conditions.
+--
+-- Without an `ELSE` branch, unmatched statuses will return `NULL`, which can make results harder to interpret and may hide data quality issues.
+--
+-- Including an `ELSE` branch provides several benefits:
+--
+-- - Ensures every row receives a meaningful value.
+-- - Prevents unexpected `NULL` results.
+-- - Makes reports easier to understand.
+-- - Helps identify new or invalid status values that may require investigation.
+--
+-- For example, if a new status such as `processing` is added to the system, a `CASE` expression with `ELSE 'review'` will clearly flag the order for review instead of returning `NULL`.

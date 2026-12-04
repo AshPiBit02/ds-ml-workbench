@@ -1,0 +1,20 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- Write a query that returns order_id, order_date, product, quantity, and status for every order.
+
+-- %% sql {"chart":{"type":"line","x":"order_date","y":["order_id","quantity"]}}
+SELECT order_id,order_date,product,quantity,status FROM orders_basic;
+
+-- %% md
+-- Sort the results by date, then by order ID.
+
+-- %% sql
+SELECT order_id,order_date,product,quantity,status FROM orders_basic ORDER BY order_date,order_id;
+
+-- %% md
+-- # Explain why adding the second sort key makes the ordering more predictable when multiple orders have the same date.
+-- Sorting by `order_date` arranges the orders in chronological order. However, multiple orders can have the same date. If only `order_date` is used in the `ORDER BY` clause, the database may return orders with the same date in an unpredictable order.
+--
+-- Adding `order_id` as a second sort key acts as a tie-breaker. When two or more orders share the same `order_date`, they are further sorted by `order_id`. This ensures that the results are returned in a consistent and predictable order every time the query is executed.
+--
+-- Using multiple sort keys improves readability, makes reports easier to verify, and helps maintain consistent query results.

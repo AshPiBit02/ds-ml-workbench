@@ -1,0 +1,38 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # For each order, calculate gross_amount as quantity multiplied by unit price. Return the order ID, status, and calculated amount.
+
+-- %% sql
+SELECT order_id,status,unit_price*quantity AS gross_amount FROM orders_basic;
+
+-- %% md
+-- # Then produce a second result that includes only paid orders.
+
+-- %% sql
+SELECT order_id,status,unit_price*quantity AS gross_amount FROM orders_basic WHERE status='paid';
+
+-- %% md
+-- # Compare the total amount in the two results, and explain why they answer different business questions.
+
+-- %% sql
+SELECT SUM(quantity*unit_price) AS total_amount FROM orders_basic;
+
+-- %% sql
+SELECT SUM(quantity*unit_price) AS total_amount FROM orders_basic WHERE status='paid';
+
+-- %% md
+-- The first result calculates the gross amount for every order, regardless of its status. The total amount from this result represents the value of all orders in the system, including paid, pending, cancelled, or any other statuses.
+--
+-- The second result includes only orders with a status of `'paid'`. The total amount from this result represents actual revenue that has been successfully received from customers.
+--
+-- These totals answer different business questions:
+--
+-- - Total amount for all orders:
+--   - Measures overall sales activity or demand.
+--   - Includes orders that may not yet be paid or completed.
+--
+-- - Total amount for paid orders:
+--   - Measures realised revenue.
+--   - Includes only orders that have been successfully paid.
+--
+-- As a result, the total for all orders will typically be greater than or equal to the total for paid orders because it includes additional orders that are still pending, cancelled, or otherwise unpaid.

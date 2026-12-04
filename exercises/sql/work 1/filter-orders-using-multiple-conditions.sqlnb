@@ -1,0 +1,18 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- Find paid orders with a unit_price of at least $4.
+
+-- %% sql
+SELECT * FROM orders_basic WHERE status='paid' AND unit_price>=4;
+
+-- %% md
+-- Return the order ID, product, unit price, and status, sorted from highest price to lowest.
+
+-- %% sql
+SELECT order_id,product,unit_price,status FROM orders_basic ORDER BY unit_price DESC;
+
+-- %% md
+-- Then change the filter to find orders that are either paid or pending and have a quantity greater than one.
+
+-- %% sql
+SELECT * FROM orders_basic WHERE status IN ('paid','pending') AND quantity>1;
