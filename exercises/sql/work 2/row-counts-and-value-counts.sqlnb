@@ -1,0 +1,34 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Calculate:
+--  * Total number of rows
+--  * Number of rows with a known customer ID
+--  * Number of distinct known customers
+--  * Number of rows with a known discount
+
+-- %% sql
+SELECT COUNT(*) AS total_numer_of_rows,
+COUNT(customer_id) AS known_customer_count,
+COUNT(DISTINCT customer_id) AS known_distinct_customer_count,
+COUNT(discount_pct) AS known_discount_count
+ FROM sales_orders;
+
+-- %% md
+-- # Explain which counts include rows containing NULL, and why these counts can differ.
+-- ### Which counts include NULL values?
+--
+-- - `COUNT(*)` counts every row in the table, including rows that contain NULL values in any column.
+-- - `COUNT(customer_id)` excludes rows where `customer_id` is NULL because it only counts non-NULL values in that column.
+-- - `COUNT(DISTINCT customer_id)` excludes NULL values and counts only unique non-NULL customer IDs.
+-- - `COUNT(discount_pct)` excludes rows where `discount_pct` is NULL because NULL represents an unknown value.
+--
+-- ### Why can these counts differ?
+--
+-- The counts differ because NULL values are handled differently by different COUNT functions.
+--
+-- - `COUNT(*)` measures the total number of rows regardless of data quality or missing values.
+-- - `COUNT(customer_id)` may be smaller if some orders have no recorded customer.
+-- - `COUNT(DISTINCT customer_id)` may be much smaller because a customer can appear in multiple orders but is counted only once.
+-- - `COUNT(discount_pct)` may be smaller if discount information is missing for some orders.
+--
+-- As a result, the total row count is often the largest value, while the distinct customer count is usually the smallest.
