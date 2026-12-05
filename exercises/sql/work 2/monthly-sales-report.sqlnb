@@ -1,0 +1,50 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- ## Create one row per month containing:
+--  * Total orders with a known date
+--  * Paid order count
+--  * Paid gross revenue
+--  * Non-paid order count
+--  ## Handle orders with missing dates separately so that they are not lost from the overall accounting.
+
+-- %% sql
+SELECT
+    strftime('%Y-%m', order_date) AS month,
+    COUNT(*) AS total_orders_with_known_date,
+    SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) AS paid_order_count,
+    SUM(CASE WHEN status = 'paid'
+             THEN quantity * unit_price
+             ELSE 0
+        END) AS paid_gross_revenue,
+    SUM(CASE WHEN status <> 'paid' OR status IS NULL
+             THEN 1
+             ELSE 0
+        END) AS non_paid_order_count
+FROM sales_orders
+WHERE order_date IS NOT NULL
+GROUP BY strftime('%Y-%m', order_date)
+ORDER BY month;
+
+-- %% md
+-- ## Reconcile the monthly counts plus the missing-date count against the source row count.
+
+-- %% sql
+SELECT
+    strftime('%Y-%m', order_date) AS month,
+    COUNT(*) AS monthly_order_count
+FROM sales_orders
+WHERE order_date IS NOT NULL
+GROUP BY strftime('%Y-%m', order_date);
+
+-- %% sql
+SELECT
+    (SELECT COUNT(*)
+     FROM sales_orders
+     WHERE order_date IS NOT NULL) AS known_date_orders,
+
+    (SELECT COUNT(*)
+     FROM sales_orders
+     WHERE order_date IS NULL) AS missing_date_orders,
+
+    (SELECT COUNT(*)
+     FROM sales_orders) AS source_row_count;
