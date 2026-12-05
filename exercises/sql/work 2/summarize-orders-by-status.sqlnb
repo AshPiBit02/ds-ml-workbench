@@ -1,0 +1,35 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- ## For each status, calculate:
+--  * Number of orders
+--  * Total units
+--  * Gross amount before discount
+--  * Number of orders with a known discount
+
+-- %% sql
+CREATE VIEW order_status_summary AS
+SELECT
+    status,
+    COUNT(*) AS number_of_orders,
+    SUM(quantity) AS total_units,
+    SUM(unit_price * quantity) AS gross_amount,
+    COUNT(discount_pct) AS number_of_orders_with_known_discount
+FROM sales_orders
+GROUP BY status;
+
+-- %% sql
+SELECT * FROM order_status_summary;
+
+-- %% md
+-- ## Sort by order count descending.
+
+-- %% sql
+SELECT * FROM order_status_summary ORDER BY number_of_orders DESC;
+
+-- %% md
+-- ##  Reconcile the sum of the status counts with the total number of source rows.
+
+-- %% sql
+SELECT
+(SELECT SUM(number_of_orders) FROM order_status_summary) AS status_count_from_order_summary,
+(SELECT COUNT(*) FROM sales_orders) AS status_count_from_source_rows;
