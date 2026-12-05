@@ -1,0 +1,18 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- ## Calculate paid order count and paid gross revenue for each region. Keep orders whose region is NULL visible as a group rather than silently filtering them out.
+
+-- %% sql
+SELECT 
+COALESCE(region,'Unknown Region') AS region,
+COUNT(*) AS paid_order,
+SUM(quantity*unit_price) AS paid_gross_revenue
+FROM sales_orders
+WHERE status='paid'
+GROUP BY COALESCE(region,'Unknown Region');
+
+-- %% md
+-- ## Explain how the unknown-region group affects interpretation of the report.
+-- The unknown-region group represents orders for which region information is missing. Including this group ensures that all paid orders are accounted for in the report and prevents revenue from being understated.
+--
+-- If the unknown-region group contains many orders or a large amount of revenue, comparisons between regions may be less reliable because some activity cannot be assigned to a specific region. The group also highlights a data-quality issue that may need further investigation or correction.
