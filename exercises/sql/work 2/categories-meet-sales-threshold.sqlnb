@@ -1,0 +1,27 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- ## For paid orders, calculate order count, units sold, and gross revenue per category. Return only categories with at least two paid orders.
+
+-- %% sql
+SELECT
+COALESCE(category,'Unknown') AS category,
+COUNT(*) AS order_count,
+SUM(quantity) AS unit_sold,
+SUM(unit_price*quantity) AS gross_revenue
+FROM sales_orders
+WHERE status='paid'
+GROUP BY COALESCE(category,'Unknown')
+HAVING COUNT(*)>=2;
+
+-- %% md
+-- ## Explain why the order-status condition belongs in WHERE, while the minimum order-count condition belongs in HAVING.
+-- The order-status condition belongs in the WHERE clause because it filters individual rows before any grouping or aggregation occurs. For example, `WHERE status = 'paid'` ensures that only paid orders are included in the calculation.
+--
+-- The minimum order-count condition belongs in the HAVING clause because it filters groups after the rows have been grouped and aggregated. The value produced by `COUNT(*)` does not exist until after the GROUP BY operation has been performed.
+--
+-- Therefore:
+--
+-- - `WHERE status = 'paid'` filters rows before grouping.
+-- - `HAVING COUNT(*) >= 2` filters groups after grouping.
+--
+-- Using `COUNT(*) >= 2` in a WHERE clause would be invalid because aggregate functions cannot be evaluated until the grouping stage has completed.
