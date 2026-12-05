@@ -1,0 +1,25 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Calculate paid gross revenue by region and return only regions whose paid revenue exceeds $100.
+
+-- %% sql
+SELECT
+COALESCE(region,'Unknown') AS region,
+SUM(COALESCE(unit_price,0)*COALESCE(quantity,0)) AS gross_revenue
+FROM sales_orders
+WHERE status='paid'
+GROUP BY COALESCE(region,'Unknown')
+HAVING SUM(COALESCE(unit_price,0)*COALESCE(quantity,0))>100;
+
+-- %% md
+-- ## Explain the role of each condition.
+-- The condition `status = 'paid'` belongs in the WHERE clause because it determines which individual source rows are included in the analysis. Rows that are not paid are removed before any grouping or aggregation takes place.
+--
+-- The condition `SUM(unit_price * quantity) > 100` belongs in the HAVING clause because it filters completed region groups after the gross revenue has been calculated. The aggregate value does not exist until the grouping step has been performed.
+--
+-- Therefore:
+--
+-- - `WHERE status = 'paid'` selects the source rows that contribute to the analysis.
+-- - `HAVING SUM(unit_price * quantity) > 100` selects the region totals that meet the reporting requirement.
+--
+-- Using the revenue condition in WHERE would be invalid because aggregate functions cannot be evaluated before grouping.
