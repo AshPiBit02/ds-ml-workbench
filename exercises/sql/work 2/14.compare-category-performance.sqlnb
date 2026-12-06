@@ -1,0 +1,45 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # For paid orders, calculate by category:
+--  * Units sold
+--  * Average unit price
+--  * Gross revenue
+--  * Number of distinct known customers
+
+-- %% sql
+SELECT 
+COALESCE(category,'Unknown category') AS category,
+SUM(quantity) AS unit_sold,
+AVG(unit_price) AS avg_unit_price,
+SUM(unit_price*quantity) AS gross_revenue,
+COUNT(DISTINCT customer_id) AS no_distinct_known_customers
+FROM sales_orders
+WHERE status='paid'
+GROUP BY COALESCE(category,'Unknown category')
+
+-- %% md
+-- # Explain why COUNT(DISTINCT customer_id) does not count an unknown customer as a distinct customer.
+-- `COUNT(DISTINCT customer_id)` counts only unique, non-NULL customer IDs. Because `NULL` represents an unknown value rather than an actual customer identifier, SQL excludes it from the count.
+--
+-- For example, if the data contains:
+--
+-- | customer_id |
+-- |-------------|
+-- | 101 |
+-- | 102 |
+-- | 101 |
+-- | NULL |
+--
+-- then:
+--
+-- ```sql
+-- COUNT(DISTINCT customer_id)
+-- ```
+--
+-- returns `2`, not `3`.
+--
+-- The values `101` and `102` are counted because they are distinct known customer IDs. The `NULL` value is ignored because SQL does not treat an unknown value as a distinct customer.
+--
+-- Therefore, `COUNT(DISTINCT customer_id)` measures the number of unique known customers, not the number of records including unknown customers.
+
+-- %% md

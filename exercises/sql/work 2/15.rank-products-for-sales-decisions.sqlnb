@@ -1,0 +1,293 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # For paid orders, calculate gross revenue per product and return the top three products.
+
+-- %% sql
+WITH product_revenue AS 
+(SELECT product,
+SUM(unit_price*quantity) AS gross_revenue,
+RANK() OVER(
+    ORDER BY SUM(unit_price*quantity) DESC
+) AS revenue_rank
+FROM orders_basic
+WHERE status='paid'
+GROUP BY product
+)
+SELECT * FROM product_revenue WHERE revenue_rank<=3;
+
+-- %% md
+-- # Use a deterministic tie-breaker in the sort.
+
+-- %% sql
+SELECT product,
+SUM(quantity*unit_price) AS gross_revenue
+FROM orders_basic
+WHERE status='paid'
+GROUP BY product
+ORDER BY SUM(quantity*unit_price) DESC,order_id ASC
+LIMIT 3;
+
+-- %% md
+-- # Explain whether grouping by product name is sufficient if two different products could share the same name.
+-- The query calculates gross revenue for each product by summing `quantity * unit_price` across all paid orders. Products are then sorted by gross revenue in descending order so that the highest-revenue products appear first.
+--
+-- A secondary sort on `product` is used as a deterministic tie-breaker. If two or more products have the same gross revenue, the product name ensures that the results are returned in a consistent and predictable order.
+--
+-- Grouping by product name is only sufficient if product names are guaranteed to be unique. If two different products can share the same name, grouping by product name would incorrectly combine their revenues into a single row.
+--
+-- In that situation, the query should group by a unique product identifier (such as `product_id`) and optionally include the product name in the output. This ensures that each product is reported separately and revenue calculations remain accurate.
+
+-- %% md
+-- # SQL Ranking Functions Notes
+--
+-- ## ROW_NUMBER()
+--
+-- ### Description
+-- Assigns a unique sequential number to every row based on the specified ordering. Ties are not preserved.
+--
+-- ### Syntax
+--
+-- ```sql
+-- ROW_NUMBER() OVER (
+--     ORDER BY revenue DESC
+-- )
+-- ```
+--
+-- ### Example
+--
+-- Revenue: 100, 90, 90, 80
+--
+-- Result:
+--
+-- ```text
+-- 1, 2, 3, 4
+-- ```
+--
+-- ### Use Cases
+--
+-- - Return exactly the top N rows.
+-- - Pagination.
+-- - Removing duplicates.
+-- - Selecting one row from each group.
+--
+-- ### Notes
+--
+-- - Every row gets a unique number.
+-- - Ties are broken arbitrarily unless a tie-breaker is provided.
+-- - Best when you need an exact number of rows.
+--
+-- ---
+--
+-- ## RANK()
+--
+-- ### Description
+--
+-- Assigns the same rank to equal values. After a tie, rank numbers are skipped.
+--
+-- ### Syntax
+--
+-- ```sql
+-- RANK() OVER (
+--     ORDER BY revenue DESC
+-- )
+-- ```
+--
+-- ### Example
+--
+-- Revenue: 100, 90, 90, 80
+--
+-- Result:
+--
+-- ```text
+-- 1, 2, 2, 4
+-- ```
+--
+-- ### Use Cases
+--
+-- - Product rankings.
+-- - Sales rankings.
+-- - Competition-style leaderboards.
+-- - Situations where ties should share the same position.
+--
+-- ### Notes
+--
+-- - Equal values receive the same rank.
+-- - Gaps appear after ties.
+-- - Filtering with `rank <= N` may return more than N rows.
+--
+-- ---
+--
+-- ## DENSE_RANK()
+--
+-- ### Description
+--
+-- Assigns the same rank to equal values without leaving gaps in the ranking sequence.
+--
+-- ### Syntax
+--
+-- ```sql
+-- DENSE_RANK() OVER (
+--     ORDER BY revenue DESC
+-- )
+-- ```
+--
+-- ### Example
+--
+-- Revenue: 100, 90, 90, 80
+--
+-- Result:
+--
+-- ```text
+-- 1, 2, 2, 3
+-- ```
+--
+-- ### Use Cases
+--
+-- - Product performance analysis.
+-- - Customer segmentation.
+-- - Revenue banding.
+-- - Top N distinct ranks.
+--
+-- ### Notes
+--
+-- - Equal values receive the same rank.
+-- - No gaps after ties.
+-- - More compact ranking than `RANK()`.
+--
+-- ---
+--
+-- ## NTILE()
+--
+-- ### Description
+--
+-- Divides rows into a specified number of approximately equal groups (buckets).
+--
+-- ### Syntax
+--
+-- ```sql
+-- NTILE(4) OVER (
+--     ORDER BY revenue DESC
+-- )
+-- ```
+--
+-- ### Example
+--
+-- ```sql
+-- NTILE(4)
+-- ```
+--
+-- Creates:
+--
+-- ```text
+-- Quartile 1
+-- Quartile 2
+-- Quartile 3
+-- Quartile 4
+-- ```
+--
+-- ### Use Cases
+--
+-- - Top 25% customers.
+-- - Customer segmentation.
+-- - Revenue quartiles.
+-- - Performance grouping.
+--
+-- ### Notes
+--
+-- - Does not assign ranks.
+-- - Places rows into buckets.
+-- - Useful for percentile-style analysis.
+--
+-- ---
+--
+-- ## PARTITION BY
+--
+-- ### Description
+--
+-- Resets ranking within each group rather than ranking the entire result set.
+--
+-- ### Syntax
+--
+-- ```sql
+-- RANK() OVER (
+--     PARTITION BY region
+--     ORDER BY revenue DESC
+-- )
+-- ```
+--
+-- ### Example
+--
+-- ```text
+-- Region A: 1, 2, 3
+-- Region B: 1, 2, 3
+-- ```
+--
+-- ### Use Cases
+--
+-- - Rank products within each region.
+-- - Rank employees within departments.
+-- - Rank students within classes.
+--
+-- ### Notes
+--
+-- - Works with all ranking functions.
+-- - Creates independent rankings per group.
+--
+-- ---
+--
+-- ## Comparison
+--
+-- Revenue:
+--
+-- ```text
+-- 100, 90, 90, 80
+-- ```
+--
+-- ROW_NUMBER():
+--
+-- ```text
+-- 1, 2, 3, 4
+-- ```
+--
+-- RANK():
+--
+-- ```text
+-- 1, 2, 2, 4
+-- ```
+--
+-- DENSE_RANK():
+--
+-- ```text
+-- 1, 2, 2, 3
+-- ```
+--
+-- ---
+--
+-- ## Exam Cheat Sheet
+--
+-- ```text
+-- Need exactly N rows?
+-- → ROW_NUMBER()
+--
+-- Need equal values to share ranks?
+-- → RANK()
+--
+-- Need equal values to share ranks without gaps?
+-- → DENSE_RANK()
+--
+-- Need quartiles or buckets?
+-- → NTILE()
+--
+-- Need rankings within each category?
+-- → PARTITION BY + ranking function
+-- ```
+--
+-- ## Memory Trick
+--
+-- ```text
+-- ROW_NUMBER()  = Unique number for every row
+-- RANK()        = Competition ranking (1,2,2,4)
+-- DENSE_RANK()  = Compact ranking (1,2,2,3)
+-- NTILE()       = Bucket grouping
+-- PARTITION BY  = Restart ranking for each group
+-- ```
