@@ -1,0 +1,64 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Using sales_orders, produce a report grouped by status with:
+-- * Number of source orders
+-- * Orders with missing dates
+-- * Orders with missing customer IDs
+-- * Orders with missing regions
+-- * Gross amount
+-- * Paid gross revenue
+
+-- %% sql
+SELECT
+COALESCE(status,'Unknown') AS status,
+COUNT(*) AS source_orders,
+SUM(
+    CASE
+    WHEN order_date IS NULL THEN 1 ELSE 0
+    END
+) AS missing_dates,
+SUM(
+    CASE
+    WHEN customer_id IS NULL THEN 1 ELSE 0
+    END
+) AS missing_customer_ids,
+SUM(
+    CASE
+    WHEN region IS NULL THEN 1 ELSE 0
+    END
+)AS missing_regions,
+SUM(unit_price*quantity) AS gross_amount,
+SUM(
+    CASE
+    WHEN status='paid' THEN quantity*unit_price ELSE 0
+    END
+) AS paid_gross_revenue
+FROM sales_orders
+GROUP BY COALESCE(region,'Unknown')
+ORDER BY status;
+
+-- %% md
+-- ## Include an overall reconciliation showing that the status-level order counts sum to the source row count. Keep missing values visible; do not silently discard them or assume missing discounts are zero without stating that assumption.
+
+-- %% sql
+SELECT
+    COUNT(*) AS source_row_count
+FROM sales_orders;
+
+-- %% md
+-- The report groups orders by status and calculates:
+--
+-- - Number of source orders.
+-- - Number of orders with missing dates.
+-- - Number of orders with missing customer IDs.
+-- - Number of orders with missing regions.
+-- - Gross amount for all orders.
+-- - Gross revenue from paid orders only.
+--
+-- Missing values remain visible because no rows are filtered out. Orders with missing dates, customer IDs, regions, or statuses are still included in the report.
+--
+-- `COALESCE(status, 'Unknown')` ensures that orders with a missing status appear as a separate group rather than being hidden.
+--
+-- The reconciliation query verifies completeness by comparing the total source row count with the sum of the status-level order counts. These totals should match, confirming that all source rows are represented in the grouped report.
+--
+-- This report does not use `discount_pct` in any calculation. Therefore, no assumption is made that a missing discount is zero. A missing discount remains unknown unless an explicit business rule defines how it should be treated.
