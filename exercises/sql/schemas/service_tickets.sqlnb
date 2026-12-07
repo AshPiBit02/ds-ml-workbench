@@ -1,0 +1,22 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% sql
+CREATE TABLE service_tickets (
+    ticket_id INT PRIMARY KEY,
+    customer_id VARCHAR(10),
+    priority VARCHAR(20),
+    status VARCHAR(20),
+    hours_open INT,
+    estimated_cost DECIMAL(10, 2)
+);
+
+INSERT INTO service_tickets (ticket_id, customer_id, priority, status, hours_open, estimated_cost) VALUES
+(1, 'C01', 'critical', 'open', 30, 500.00),
+(2, 'C02', 'high', 'open', 5, 120.00),
+(3, 'C03', 'medium', 'closed', 48, 80.00),
+(4, 'C01', 'high', 'open', 26, NULL),
+(5, NULL, 'critical', 'pending', 12, 900.00),
+(6, 'C04', 'low', 'open', 72, 40.00),
+(7, 'C05', 'medium', 'pending', 36, 150.00);
+
+-- %% sql
+SELECT * FROM service_tickets;
