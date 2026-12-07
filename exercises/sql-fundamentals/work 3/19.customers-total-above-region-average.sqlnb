@@ -1,29 +1,32 @@
 -- sqlnb v1 {"connection":"Scratch SQLite"}
 -- %% md
--- # Use the sales_orders data from Question 4. Calculate paid gross revenue per known customer, then identify customers whose revenue is above the average customer revenue.
+-- # Use the sales_orders data from Question 4. Calculate paid gross revenue per known customer in each region, then identify customers whose revenue is above their region average.
 
 -- %% sql
 WITH customer_revenue AS (
     SELECT
+        COALESCE(region, 'Unknown') AS region,
         customer_id,
         SUM(unit_price*quantity) AS gross_revenue
     FROM sales_orders
     WHERE status = 'paid'
       AND customer_id IS NOT NULL
-    GROUP BY customer_id
+    GROUP BY COALESCE(region, 'Unknown'), customer_id
 )
 SELECT
+    region,
     customer_id,
     gross_revenue
-FROM customer_revenue
+FROM customer_revenue AS customer_totals
 WHERE gross_revenue > (
-    SELECT AVG(gross_revenue)
-    FROM customer_revenue
+    SELECT AVG(region_totals.gross_revenue)
+    FROM customer_revenue AS region_totals
+    WHERE region_totals.region = customer_totals.region
 );
 
 -- %% md
 -- # State clearly whether customers with no paid orders and rows with unknown customer IDs are included in the average. Explain how each choice affects the denominator and result.
--- In this query, customers with no paid orders are not included in the average because the customer revenue calculation is based only on rows where:
+-- The average is calculated separately within each region. Customers with no paid orders are not included because the customer revenue calculation is based only on rows where:
 --
 -- ```sql
 -- status = 'paid'
@@ -37,9 +40,9 @@ WHERE gross_revenue > (
 -- customer_id IS NOT NULL
 -- ```
 --
--- As a result, the average is calculated only from known customers who have paid orders.
+-- As a result, each regional average includes only known customers with paid orders in that region. A customer with paid orders in multiple regions is evaluated separately in each region.
 --
--- Including customers with no paid orders would increase the denominator (the number of customers being averaged) while contributing zero revenue, which would lower the average customer revenue.
+-- Including customers with no paid orders in a region would add zero-revenue customers to that region's denominator and lower its average.
 --
 -- Including rows with unknown customer IDs could create an additional group representing unidentified customers or mix together unrelated transactions, depending on how the data is handled. This could distort both the average and the comparison against that average.
 --

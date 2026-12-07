@@ -34,16 +34,23 @@ SUM(
     END
 ) AS paid_gross_revenue
 FROM sales_orders
-GROUP BY COALESCE(region,'Unknown')
+GROUP BY COALESCE(status,'Unknown')
 ORDER BY status;
 
 -- %% md
 -- ## Include an overall reconciliation showing that the status-level order counts sum to the source row count. Keep missing values visible; do not silently discard them or assume missing discounts are zero without stating that assumption.
 
 -- %% sql
+WITH status_counts AS (
+    SELECT
+        COALESCE(status, 'Unknown') AS status,
+        COUNT(*) AS order_count
+    FROM sales_orders
+    GROUP BY COALESCE(status, 'Unknown')
+)
 SELECT
-    COUNT(*) AS source_row_count
-FROM sales_orders;
+    (SELECT SUM(order_count) FROM status_counts) AS status_level_order_count,
+    (SELECT COUNT(*) FROM sales_orders) AS source_row_count;
 
 -- %% md
 -- The report groups orders by status and calculates:
