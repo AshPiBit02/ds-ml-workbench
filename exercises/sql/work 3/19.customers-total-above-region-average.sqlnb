@@ -1,0 +1,46 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Use the sales_orders data from Question 4. Calculate paid gross revenue per known customer, then identify customers whose revenue is above the average customer revenue.
+
+-- %% sql
+WITH customer_revenue AS (
+    SELECT
+        customer_id,
+        SUM(unit_price*quantity) AS gross_revenue
+    FROM sales_orders
+    WHERE status = 'paid'
+      AND customer_id IS NOT NULL
+    GROUP BY customer_id
+)
+SELECT
+    customer_id,
+    gross_revenue
+FROM customer_revenue
+WHERE gross_revenue > (
+    SELECT AVG(gross_revenue)
+    FROM customer_revenue
+);
+
+-- %% md
+-- # State clearly whether customers with no paid orders and rows with unknown customer IDs are included in the average. Explain how each choice affects the denominator and result.
+-- In this query, customers with no paid orders are not included in the average because the customer revenue calculation is based only on rows where:
+--
+-- ```sql
+-- status = 'paid'
+-- ```
+--
+-- A customer must therefore have at least one paid order to appear in the customer revenue totals.
+--
+-- Rows with unknown customer IDs are also excluded because of:
+--
+-- ```sql
+-- customer_id IS NOT NULL
+-- ```
+--
+-- As a result, the average is calculated only from known customers who have paid orders.
+--
+-- Including customers with no paid orders would increase the denominator (the number of customers being averaged) while contributing zero revenue, which would lower the average customer revenue.
+--
+-- Including rows with unknown customer IDs could create an additional group representing unidentified customers or mix together unrelated transactions, depending on how the data is handled. This could distort both the average and the comparison against that average.
+--
+-- Therefore, excluding customers with no paid orders and excluding unknown customer IDs produces an average based only on known customers who have generated paid revenue.
