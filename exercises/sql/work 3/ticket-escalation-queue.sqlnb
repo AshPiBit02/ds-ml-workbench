@@ -1,0 +1,60 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Create a query that returns tickets requiring action. A ticket needs escalation when it is not closed and either:
+-- * Its priority is critical; or
+-- * It has been open for more than 24 hours.
+-- ## Include a calculated escalation reason. Keep the conditions readable with parentheses.
+
+-- %% sql
+SELECT 
+ticket_id,
+customer_id,
+priority,
+status,
+hours_open,
+CASE 
+WHEN priority='critical' AND hours_open>24 THEN 'Critical priority & open > 24 hours'
+WHEN priority='critical' THEN 'Critical priority'
+WHEN hours_open>24 THEN 'Open > 24 hours'
+END AS esclation_reason
+FROM service_tickets
+WHERE status<>'closed'
+AND (priority='critical' OR hours_open>24);
+
+-- %% md
+-- # Explain how changing the condition order or grouping could change which tickets are selected.
+-- Changing the grouping of conditions can change which tickets are returned because SQL evaluates `AND` before `OR` unless parentheses specify a different order.
+--
+-- The intended logic is:
+--
+-- ```sql
+-- status <> 'closed'
+-- AND (
+--       priority = 'critical'
+--       OR hours_open > 24
+--     )
+-- ```
+--
+-- This means a ticket must be not closed and also meet at least one escalation condition.
+--
+-- If the parentheses are removed:
+--
+-- ```sql
+-- status <> 'closed'
+-- AND priority = 'critical'
+-- OR hours_open > 24
+-- ```
+--
+-- SQL interprets it as:
+--
+-- ```sql
+-- (
+--     status <> 'closed'
+--     AND priority = 'critical'
+-- )
+-- OR hours_open > 24
+-- ```
+--
+-- As a result, tickets that have been open for more than 24 hours would be selected even if their status is `closed`, which violates the business rule.
+--
+-- The order of conditions in a `CASE` expression can also affect the escalation reason. SQL evaluates `WHEN` clauses from top to bottom and stops at the first match. Therefore, more specific conditions should be placed before more general conditions to ensure the most accurate escalation reason is assigned.
