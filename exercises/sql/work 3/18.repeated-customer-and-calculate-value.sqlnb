@@ -1,0 +1,31 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # For settled payments with known customer IDs, return customers with at least two payments. Calculate payment count, total settled amount, and average payment amount.
+
+-- %% sql
+SELECT
+customer_id,
+COUNT(*) AS payment_count,
+SUM(amount) AS total_settled_amount,
+AVG(amount) AS avg_payment_amount
+FROM payments
+WHERE payment_status='settled' AND customer_id IS NOT NULL
+GROUP BY customer_id
+HAVING COUNT(*)>=2;
+
+-- %% md
+-- # Then explain how the answer would change if the minimum-payment condition were mistakenly applied before grouping rather than to the completed customer groups.
+-- The requirement is to return customers with at least two settled payments. This condition applies to the aggregated customer groups, not to individual payment rows.
+--
+-- Therefore, it must be implemented using:
+--
+-- ```sql
+-- HAVING COUNT(*) >= 2
+-- ```
+--
+-- after the `GROUP BY` operation.
+--
+-- If the minimum-payment condition were mistakenly applied before grouping, SQL would attempt to filter individual payment records rather than completed customer groups. This would either produce an error (because aggregate functions cannot normally be used in the `WHERE` clause) or lead to incorrect results if a different row level condition were used instead.
+-- Applying the condition after grouing ensures*that the payment count is calculated for each customer first and that*only customers with at least two settled payments are included in the final result.
+
+-- %% md

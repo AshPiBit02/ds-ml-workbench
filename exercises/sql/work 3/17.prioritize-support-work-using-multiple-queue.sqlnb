@@ -1,0 +1,47 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Create a priority score for each non-closed ticket using these business rules:
+-- * Critical priority adds 100 points.
+-- * High priority adds 50 points.
+-- * More than 24 hours open adds 30 points.
+-- * Missing customer ID adds 10 points.
+-- ## Return the ticket ID, score, and the factors that contributed to it. Sort by score descending, with ticket ID as a tie-breaker.
+
+-- %% sql
+SELECT
+    ticket_id,
+    (
+        CASE
+            WHEN priority = 'critical' THEN 100
+            WHEN priority = 'high' THEN 50
+            ELSE 0
+        END
+        +
+        CASE
+            WHEN hours_open > 24 THEN 30
+            ELSE 0
+        END
+        +
+        CASE
+            WHEN customer_id IS NULL THEN 10
+            ELSE 0
+        END
+    ) AS priority_score,
+    (CASE WHEN priority='critical' THEN 'Critical priority;' ELSE '' END ||
+    CASE WHEN priority='high' THEN 'High priority;' ELSE '' END ||
+    CASE WHEN hours_open>24 THEN 'Open > 24 hours;' ELSE '' END||
+    CASE WHEN customer_id IS NULL THEN 'Missing customer ID' ELSE '' END)
+    AS contributing_factors
+FROM service_tickets
+WHERE status<>'closed'
+ORDER BY priority_score DESC,ticket_id ASC;
+
+-- %% md
+-- # Explain why the score is a prioritization aid rather than a guaranteed measure of business impact.
+-- ### Reasoning
+--
+-- The priority score is a prioritisation aid because it applies predefined business rules to help determine which tickets should be reviewed first. The score provides a consistent way to compare tickets based on factors such as priority level, time open, and missing customer information.
+--
+-- However, the score is not a guaranteed measure of business impact. It is based only on the factors included in the scoring model and may not reflect the actual consequences of a ticket. For example, a lower-scoring ticket could affect a major customer or a critical system, while a higher-scoring ticket might have relatively little business impact.
+--
+-- Therefore, the score should be used as a decision-support tool rather than as the sole basis for prioritisation. Human judgement and additional business context may still be required when determining which tickets are most important.

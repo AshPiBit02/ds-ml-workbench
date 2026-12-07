@@ -1,0 +1,49 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Use the sales_orders data from Question 4. Calculate paid gross revenue per known customer in each region, then identify customers whose revenue is above their region average.
+
+-- %% sql
+WITH customer_revenue AS (
+    SELECT
+        COALESCE(region, 'Unknown') AS region,
+        customer_id,
+        SUM(unit_price*quantity) AS gross_revenue
+    FROM sales_orders
+    WHERE status = 'paid'
+      AND customer_id IS NOT NULL
+    GROUP BY COALESCE(region, 'Unknown'), customer_id
+)
+SELECT
+    region,
+    customer_id,
+    gross_revenue
+FROM customer_revenue AS customer_totals
+WHERE gross_revenue > (
+    SELECT AVG(region_totals.gross_revenue)
+    FROM customer_revenue AS region_totals
+    WHERE region_totals.region = customer_totals.region
+);
+
+-- %% md
+-- # State clearly whether customers with no paid orders and rows with unknown customer IDs are included in the average. Explain how each choice affects the denominator and result.
+-- The average is calculated separately within each region. Customers with no paid orders are not included because the customer revenue calculation is based only on rows where:
+--
+-- ```sql
+-- status = 'paid'
+-- ```
+--
+-- A customer must therefore have at least one paid order to appear in the customer revenue totals.
+--
+-- Rows with unknown customer IDs are also excluded because of:
+--
+-- ```sql
+-- customer_id IS NOT NULL
+-- ```
+--
+-- As a result, each regional average includes only known customers with paid orders in that region. A customer with paid orders in multiple regions is evaluated separately in each region.
+--
+-- Including customers with no paid orders in a region would add zero-revenue customers to that region's denominator and lower its average.
+--
+-- Including rows with unknown customer IDs could create an additional group representing unidentified customers or mix together unrelated transactions, depending on how the data is handled. This could distort both the average and the comparison against that average.
+--
+-- Therefore, excluding customers with no paid orders and excluding unknown customer IDs produces an average based only on known customers who have generated paid revenue.
