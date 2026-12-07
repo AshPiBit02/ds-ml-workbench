@@ -1,0 +1,22 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% sql
+CREATE TABLE payments (
+    payment_id INT,
+    customer_id VARCHAR(10),
+    payment_date DATE,
+    amount DECIMAL(10, 2),
+    payment_status VARCHAR(20)
+);
+
+INSERT INTO payments (payment_id, customer_id, payment_date, amount, payment_status) VALUES
+(1, 'C01', '2026-01-03', 100.00, 'settled'),
+(2, 'C01', '2026-01-08', 50.00, 'settled'),
+(3, 'C02', '2026-01-10', 200.00, 'settled'),
+(4, 'C03', '2026-02-02', 80.00, 'pending'),
+(5, 'C02', '2026-02-05', 120.00, 'settled'),
+(6, 'C04', '2026-02-09', 60.00, 'refunded'),
+(7, 'C05', NULL, 90.00, 'settled'),
+(8, 'C01', '2026-02-12', 70.00, 'settled');
+
+-- %% sql
+SELECT * FROM payments;
