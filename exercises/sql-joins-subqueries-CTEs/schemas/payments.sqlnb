@@ -1,0 +1,36 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% sql
+CREATE TABLE payments (
+    payment_id INT PRIMARY KEY,
+    order_id INT,
+    payment_date DATE,
+    amount DECIMAL(10, 2),
+    payment_status VARCHAR(50)
+);
+
+INSERT INTO payments (payment_id, order_id, payment_date, amount, payment_status) VALUES
+(501, 1001, '2026-01-03', 30.00, 'settled'),
+(502, 1001, '2026-01-04', 30.00, 'settled'),
+(503, 1001, '2026-01-05', 30.00, 'pending'),
+(504, 1002, '2026-01-05', 88.00, 'settled'),
+(505, 1003, '2026-01-12', 16.00, 'pending'),
+(506, 1004, '2026-02-02', 120.00, 'settled'),
+(507, 1004, '2026-02-03', 126.00, 'settled'),
+(508, 1005, '2026-02-10', 35.00, 'void'),
+(509, 1006, '2026-02-15', 175.00, 'settled'),
+(510, 1007, NULL, 12.00, 'settled'),
+(511, 9999, '2026-03-05', 25.00, 'settled'),
+(512, 1008, '2026-03-04', 20.00, 'settled'),
+(513, 1009, '2026-02-21', 20.00, 'settled'),
+(514, 1010, '2026-03-01', 247.00, 'settled'),
+(515, 1011, '2026-01-20', 16.00, 'pending'),
+(516, 1013, '2026-03-10', 101.00, 'settled'),
+(517, 1014, '2026-03-12', 72.00, 'settled'),
+(518, 1015, '2026-01-31', 44.00, 'settled'),
+(519, 1016, '2026-03-20', 84.00, 'settled'),
+(520, 1018, '2026-02-28', 35.00, 'settled'),
+(521, 1019, '2026-03-30', 24.00, 'refunded'),
+(522, 1020, '2026-02-27', 22.50, 'settled');
+
+-- %% sql
+SELECT * FROM payments;
