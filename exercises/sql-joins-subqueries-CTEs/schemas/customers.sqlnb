@@ -1,0 +1,22 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% sql
+CREATE TABLE customers (
+    customer_id VARCHAR(10) PRIMARY KEY,
+    customer_name VARCHAR(50),
+    region VARCHAR(20),
+    signup_date DATE
+);
+INSERT INTO customers (customer_id, customer_name, region, signup_date) VALUES
+('C001', 'Asha', 'North', '2025-11-12'),
+('C002', 'Ravi', 'South', '2025-12-03'),
+('C003', 'Mina', 'North', '2026-01-05'),
+('C004', 'Noah', 'West', '2026-01-20'),
+('C005', 'Lina', NULL, '2026-02-01'),
+('C006', 'Omar', 'East', '2026-02-14'),
+('C007', 'Ella', 'East', '2025-10-28'),
+('C008', 'Zoe', 'West', '2026-02-18'),
+('C009', 'Arjun', 'South', '2025-12-22'),
+('C010', 'Imani', 'Central', '2026-01-30');
+
+-- %% sql
+SELECT * FROM customers;
