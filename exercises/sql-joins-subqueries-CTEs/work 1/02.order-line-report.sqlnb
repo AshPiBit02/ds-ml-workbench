@@ -1,0 +1,50 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Join order_items to products and display each item’s order ID, product name, quantity, unit price, and line amount.
+-- * Preserve item rows even when the product record is missing.
+
+-- %% sql
+SELECT o.order_id,p.product_name,o.quantity,o.unit_price,(o.unit_price*o.quantity) AS line_amount
+FROM order_items AS o
+FULL OUTER JOIN products p
+ON o.product_id=p.product_id
+ORDER BY o.order_id;
+
+-- %% md
+-- * Find item rows without a matching product.
+
+-- %% sql
+SELECT o.item_id,o.order_id,o.product_id
+FROM order_items AS o
+FULL OUTER JOIN products p
+ON o.product_id=p.product_id
+WHERE p.product_id IS NULL
+ORDER BY o.order_id;
+
+-- %% md
+-- * Compare using the stored unit_price with using the product’s list_price.
+
+-- %% sql
+SELECT o.order_id,p.product_id,p.product_name,o.unit_price,p.list_price
+FROM order_items o
+LEFT JOIN products AS p  
+ON p.product_id=o.product_id
+WHERE p.product_id IS NOT NULL
+ORDER BY o.order_id;
+
+-- %% md
+-- # Which price should represent the historical transaction, and why?
+-- ### Reasoning
+--
+-- The stored `unit_price` should be used to represent the historical transaction because it records the actual price charged at the time the order was placed.
+--
+-- The `list_price` represents the product's standard or current catalog price. This value may change over time due to price updates, promotions, or business decisions.
+--
+-- If historical revenue were calculated using `list_price`, past transactions could be overstated or understated because the catalog price may no longer match the price that the customer actually paid.
+--
+-- Therefore:
+--
+-- - `unit_price` represents the historical transaction value.
+-- - `list_price` represents the reference or catalog price.
+--
+-- For accurate revenue, auditing, and financial reporting, line amounts should be calculated using the stored `unit_price` rather than the product's current `list_price`.
