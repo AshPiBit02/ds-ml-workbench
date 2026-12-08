@@ -53,7 +53,12 @@ ORDER BY o.order_id;
 -- %% sql
 SELECT o.*
 FROM orders o
-WHERE NOT EXISTS (
+WHERE EXISTS (
+    SELECT 1
+    FROM payments p
+    WHERE p.order_id = o.order_id
+)
+AND NOT EXISTS (
     SELECT 1
     FROM payments p
     WHERE p.order_id = o.order_id
