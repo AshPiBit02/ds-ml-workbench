@@ -1,0 +1,33 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% sql
+CREATE TABLE orders (
+    order_id INT PRIMARY KEY,
+    customer_id VARCHAR(10),
+    order_date DATE,
+    status VARCHAR(20)
+);
+
+INSERT INTO orders (order_id, customer_id, order_date, status) VALUES
+(1001, 'C001', '2026-01-03', 'paid'),
+(1002, 'C002', '2026-01-05', 'paid'),
+(1003, 'C001', '2026-01-12', 'pending'),
+(1004, 'C003', '2026-02-02', 'paid'),
+(1005, 'C004', '2026-02-10', 'cancelled'),
+(1006, 'C002', '2026-02-15', 'paid'),
+(1007, 'C005', NULL, 'paid'),
+(1008, 'C999', '2026-03-04', 'paid'),
+(1009, 'C001', '2026-02-21', 'paid'),
+(1010, 'C003', '2026-03-01', 'paid'),
+(1011, 'C007', '2026-01-20', 'pending'),
+(1012, 'C007', '2026-02-02', 'cancelled'),
+(1013, 'C008', '2026-03-10', 'paid'),
+(1014, 'C009', '2026-03-12', 'paid'),
+(1015, 'C010', '2026-01-31', 'paid'),
+(1016, 'C010', '2026-03-20', 'paid'),
+(1017, 'C004', '2026-03-25', 'paid'),
+(1018, 'C008', '2026-02-28', 'paid'),
+(1019, 'C002', '2026-03-30', 'refunded'),
+(1020, 'C009', '2026-02-27', 'paid');
+
+-- %% sql
+SELECT * FROM orders;

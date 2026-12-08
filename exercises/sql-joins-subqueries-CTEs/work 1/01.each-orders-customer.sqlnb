@@ -1,0 +1,68 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Join orders to customers and display the order ID, order date, status, customer name, and region.
+-- * Use an inner join, then a left join. Which order disappears from the inner-join result, and why?
+
+-- %% sql
+SELECT o.order_id,o.order_date,o.status,c.customer_name,c.region
+FROM orders AS o INNER JOIN customers AS c
+ON o.customer_id=c.customer_id
+ORDER BY order_id;
+
+-- %% sql
+SELECT o.order_id,o.order_date,o.status,c.customer_name,c.region
+FROM orders AS o LEFT JOIN customers AS c
+ON o.customer_id=c.customer_id
+ORDER BY order_id;
+
+-- %% sql
+SELECT o.order_id,o.customer_id
+FROM orders AS o LEFT JOIN customers AS c
+ON o.customer_id=c.customer_id
+WHERE c.customer_id IS NULL
+ORDER BY order_id;
+
+-- %% md
+-- An `INNER JOIN` returns only rows where a matching customer exists in both tables. Therefore, any order whose `customer_id` is missing (`NULL`) or does not exist in the `customers` table will not appear in the result.
+--
+-- A `LEFT JOIN` returns all orders from `sales_orders`. If a matching customer is not found, the customer columns (`customer_name` and `region`) are returned as `NULL`.
+--
+-- The order that disappears from the inner-join result is the order whose `customer_id` is missing or has no matching customer record. It disappears because an `INNER JOIN` requires a successful match in both tables, whereas a `LEFT JOIN` preserves all orders regardless of whether a matching customer exists.
+
+-- %% md
+-- # How many customers have no orders?
+
+-- %% sql
+SELECT COUNT(*) AS customers_with_no_orders
+FROM customers AS c 
+LEFT JOIN orders AS o
+ON c.customer_id=o.customer_id
+WHERE o.customer_id IS NULL;
+
+-- %% md
+-- # Why would starting the query from orders make that harder to see?
+-- ### Reasoning
+--
+-- Starting the query from `orders` makes it harder to find customers with no orders because customers who have never placed an order do not appear in the `orders` table at all.
+--
+-- For example:
+--
+-- ```sql
+-- FROM sales_orders o
+-- LEFT JOIN customers c
+--     ON o.customer_id = c.customer_id
+-- ```
+--
+-- The result begins with the rows in `sales_orders`. If a customer has no orders, there is no order row from which that customer can enter the result set, so the customer cannot be shown.
+--
+-- To identify customers with no orders, the query should start from the `customers` table:
+--
+-- ```sql
+-- FROM customers c
+-- LEFT JOIN sales_orders o
+--     ON c.customer_id = o.customer_id
+-- ```
+--
+-- This keeps all customers in the result. Customers without matching orders will have `NULL` values in the order columns, making them easy to identify.
+--
+-- Therefore, the choice of the left table in a `LEFT JOIN` determines which records are guaranteed to remain in the result. Starting from `customers` preserves all customers, while starting from `orders` preserves all orders.

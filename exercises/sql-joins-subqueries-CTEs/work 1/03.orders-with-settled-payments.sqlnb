@@ -1,0 +1,145 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Return orders with at least one settled payment.
+-- * Solve with a join, then with EXISTS.
+
+-- %% sql
+SELECT o.order_id,o.customer_id,o.order_date,o.status
+FROM orders AS o 
+INNER JOIN payments p 
+ON o.order_id=p.order_id
+WHERE p.payment_status='settled'
+ORDER BY o.order_id;
+
+-- %% sql
+SELECT o.order_id,o.customer_id,o.order_date,o.status
+FROM orders o
+WHERE EXISTS(
+    SELECT 1 FROM payments p
+    WHERE o.order_id=p.order_id AND p.payment_status='settled'
+)
+ORDER BY o.order_id;
+
+-- %% md
+-- # Do both queries return one row per order when an order has multiple settled payments?
+-- Both queries return orders that have at least one settled payment.
+--
+-- The `JOIN` solution may return multiple rows for the same order if multiple settled payments exist for that order. To ensure one row per order, `DISTINCT` (or grouping) is required.
+--
+-- The `EXISTS` solution naturally returns at most one row per order because it only checks whether a matching settled payment exists. It does not join the payment rows into the result.
+--
+-- Therefore:
+--
+-- - JOIN without `DISTINCT` → may return duplicate order rows.
+-- - JOIN with `DISTINCT` → one row per order.
+-- - EXISTS → one row per order automatically.
+--
+-- When an order has multiple settled payments, the `EXISTS` query still returns only one row for that order, while a plain join would return one row for each matching settled payment.
+
+-- %% md
+-- # Return orders with no payment records.
+
+-- %% sql {"chart":{"type":"line","x":"order_date","y":["order_id"]}}
+SELECT o.*
+FROM orders o
+LEFT JOIN payments p
+ON p.order_id=o.order_id
+WHERE p.order_id IS NULL
+ORDER BY o.order_id;
+
+-- %% md
+-- # How does that differ from orders that have payments, but none are settled?
+
+-- %% sql
+SELECT o.*
+FROM orders o
+WHERE EXISTS (
+    SELECT 1
+    FROM payments p
+    WHERE p.order_id = o.order_id
+)
+AND NOT EXISTS (
+    SELECT 1
+    FROM payments p
+    WHERE p.order_id = o.order_id
+      AND p.payment_status = 'settled'
+)
+ORDER BY o.order_id;
+
+-- %% md
+-- The difference is in the payment records that exist for an order.
+--
+-- ### 1. No payment records
+--
+-- The order has **zero rows** in the `payments` table.
+--
+-- **orders**
+--
+-- | order_id |
+-- |----------|
+-- | 1 |
+-- | 2 |
+--
+-- **payments**
+--
+-- | payment_id | order_id | status |
+-- |------------|----------|---------|
+-- | 101 | 1 | settled |
+--
+-- Order **2** has no matching row in `payments`.
+--
+-- ---
+--
+-- ### 2. Payments exist, but none are settled
+--
+-- The order has one or more payment records, but **all of them are non-settled**.
+--
+-- **payments**
+--
+-- | payment_id | order_id | status |
+-- |------------|----------|---------|
+-- | 101 | 1 | settled |
+-- | 102 | 2 | pending |
+-- | 103 | 2 | failed |
+--
+-- Order **2** has payment records, but none have `status = 'settled'`.
+--
+-- ---
+--
+-- ### Key distinction
+--
+-- | Situation | Payment rows exist? | Settled payment exists? |
+-- |------------|-------------------|-------------------------|
+-- | No payment records | ❌ No | ❌ No |
+-- | Payments, none settled | ✅ Yes | ❌ No |
+--
+-- Notice that both situations have **no settled payment**, but for different reasons:
+--
+-- - **No payment records** → there are no payment rows at all.
+-- - **Payments, none settled** → payment rows exist, but every one is pending, failed, cancelled, etc.
+--
+-- This is why these conditions are different:
+--
+-- ```sql
+-- -- No payment records
+-- NOT EXISTS (
+--     SELECT 1
+--     FROM payments p
+--     WHERE p.order_id = o.order_id
+-- )
+-- ```
+--
+-- ```sql
+-- -- Payments exist, but none are settled
+-- EXISTS (
+--     SELECT 1
+--     FROM payments p
+--     WHERE p.order_id = o.order_id
+-- )
+-- AND NOT EXISTS (
+--     SELECT 1
+--     FROM payments p
+--     WHERE p.order_id = o.order_id
+--       AND p.status = 'settled'
+-- )
+-- ```
