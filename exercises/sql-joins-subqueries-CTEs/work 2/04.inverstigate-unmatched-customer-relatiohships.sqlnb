@@ -1,0 +1,145 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Use orders and customers to build an unmatched-record report.
+
+-- %% md
+-- * Find orders whose customer_id is not present in customers.
+
+-- %% sql
+SELECT o.*
+FROM orders o 
+LEFT JOIN customers c
+ON o.customer_id=c.customer_id
+WHERE c.customer_id IS NULL;
+
+-- %% md
+-- * Find customers with no orders.
+
+-- %% sql
+SELECT c.*
+FROM customers c
+LEFT JOIN orders o
+ON c.customer_id=o.customer_id
+WHERE o.order_id IS NULL;
+
+-- %% md
+-- * Find customers with orders, but no paid orders.
+
+-- %% sql
+SELECT c.*
+FROM customers c
+WHERE EXISTS(
+SELECT 1 FROM orders o
+WHERE c.customer_id=o.customer_id
+)
+AND NOT EXISTS(
+    SELECT 1 FROM orders o
+    WHERE o.customer_id=c.customer_id
+    AND o.status='paid'
+);
+
+-- %% md
+-- # Explain why the two “no orders” results need different starting tables or anti-join logic.
+-- The two "no orders" results need different starting tables because they are looking for missing relationships from opposite sides of the relationship.
+--
+-- ### 1. Orders whose customer is missing
+--
+-- Question:
+--
+-- > Which orders reference a customer that does not exist?
+--
+-- Start from `orders` because orders are the rows you want to investigate.
+--
+-- **orders**
+--
+-- | order_id | customer_id |
+-- |----------|-------------|
+-- | 1 | C1 |
+-- | 2 | C2 |
+-- | 3 | C3 |
+--
+-- **customers**
+--
+-- | customer_id | customer_name |
+-- |------------|---------------|
+-- | C1 | Ram |
+-- | C3 | Sita |
+--
+-- Order **2** references `C2`, but `C2` is not present in `customers`.
+--
+-- ```sql
+-- SELECT o.*
+-- FROM orders o
+-- LEFT JOIN customers c
+--     ON o.customer_id = c.customer_id
+-- WHERE c.customer_id IS NULL;
+-- ```
+--
+-- Result:
+--
+-- | order_id | customer_id |
+-- |----------|-------------|
+-- | 2 | C2 |
+--
+-- Here the missing match is on the **customer side**, so `orders` must be the starting table.
+--
+-- ---
+--
+-- ### 2. Customers with no orders
+--
+-- Question:
+--
+-- > Which customers have never placed an order?
+--
+-- Start from `customers` because customers are the rows you want to investigate.
+--
+-- **customers**
+--
+-- | customer_id | customer_name |
+-- |------------|---------------|
+-- | C1 | Ram |
+-- | C2 | Hari |
+-- | C3 | Sita |
+--
+-- **orders**
+--
+-- | order_id | customer_id |
+-- |----------|-------------|
+-- | 1 | C1 |
+-- | 2 | C3 |
+--
+-- Customer **C2** has no matching order.
+--
+-- ```sql
+-- SELECT c.*
+-- FROM customers c
+-- LEFT JOIN orders o
+--     ON c.customer_id = o.customer_id
+-- WHERE o.order_id IS NULL;
+-- ```
+--
+-- Result:
+--
+-- | customer_id | customer_name |
+-- |------------|---------------|
+-- | C2 | Hari |
+--
+-- Here the missing match is on the **order side**, so `customers` must be the starting table.
+--
+-- ---
+--
+-- ### Why not use the same starting table?
+--
+-- A `LEFT JOIN` preserves all rows from the left table.
+--
+-- - `orders LEFT JOIN customers` preserves all orders.
+-- - `customers LEFT JOIN orders` preserves all customers.
+--
+-- Therefore:
+--
+-- | Requirement | Preserve | Starting Table |
+-- |------------|-----------|----------------|
+-- | Orders with no matching customer | Orders | `orders` |
+-- | Customers with no orders | Customers | `customers` |
+--
+-- The table containing the records you want to report must be the table on the left side of the anti-join (or the outer query in a `NOT EXISTS` solution). That is why the two "no orders" style questions require different starting tables or equivalent anti-join logic.

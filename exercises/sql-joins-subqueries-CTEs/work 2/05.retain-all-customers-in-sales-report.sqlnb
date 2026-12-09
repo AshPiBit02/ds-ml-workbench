@@ -1,0 +1,15 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Create a customer report showing each customer’s order count, including customers with no orders.
+-- * Keep customers with no orders in the output.
+-- * Compare COUNT(*) with COUNT(o.order_id) after a left join. Why can the first count be misleading for a customer with no match?
+-- * Include customers with zero paid orders, and distinguish zero from missing customer data.
+
+-- %% sql
+SELECT c.customer_id,c.customer_name,COUNT(*) AS count_star,COUNT(o.order_id) AS order_count,
+SUM(CASE WHEN o.status='paid' THEN 1 ELSE 0 END) AS paid_order_count
+FROM customers c
+LEFT JOIN orders o
+ON c.customer_id=o.customer_id
+GROUP BY c.customer_id,c.customer_name
+ORDER BY c.customer_id;

@@ -1,0 +1,66 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Audit the relationships from order_items to products, and from payments to orders.
+-- * Find item rows whose product ID has no product match.
+
+-- %% sql
+SELECT o.*
+FROM order_items o
+LEFT JOIN products p
+ON o.product_id=p.product_id
+WHERE p.product_id IS NULL
+ORDER BY o.item_id,o.order_id;
+
+-- %% md
+-- * Find payments whose order ID has no order match.
+
+-- %% sql
+SELECT p.* FROM payments p
+LEFT JOIN orders o
+ON p.order_id=o.order_id
+WHERE o.order_id IS NULL
+ORDER BY p.payment_id,p.order_id;
+
+-- %% md
+-- * Return the original child-row IDs so the problems can be investigated.
+
+-- %% sql
+-- Missing products
+SELECT
+    'Missing Product' AS issue_type,
+    oi.item_id AS child_id,
+    oi.product_id AS missing_parent_id
+FROM order_items oi
+LEFT JOIN products p
+    ON oi.product_id = p.product_id
+WHERE p.product_id IS NULL
+
+UNION ALL
+
+-- Missing orders
+SELECT
+    'Missing Order' AS issue_type,
+    pay.payment_id AS child_id,
+    pay.order_id AS missing_parent_id
+FROM payments pay
+LEFT JOIN orders o
+    ON pay.order_id = o.order_id
+WHERE o.order_id IS NULL;
+
+-- %% md
+-- # Explain why an inner join would hide these records instead of reporting them.
+-- An `INNER JOIN` returns only rows where a matching record exists in **both** tables.
+--
+-- For example, if an `order_items` row contains a `product_id` that does not exist in `products`, there is no matching parent row. Because of this, the row fails the join condition and is excluded from the result set entirely.
+--
+-- Similarly, if a `payments` row references an `order_id` that does not exist in `orders`, the payment row has no match and is removed by the inner join.
+--
+-- As a result, orphaned child records are not visible in the output, making data-quality problems harder to detect.
+--
+-- A `LEFT JOIN` is preferred for relationship audits because it keeps all child rows and shows missing parent rows as `NULL`, allowing orphan records to be identified with a condition such as:
+--
+-- ```sql
+-- WHERE parent_table.primary_key IS NULL
+-- ```
+--
+-- Therefore, an `INNER JOIN` hides broken relationships, whereas a `LEFT JOIN` exposes them.
