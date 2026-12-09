@@ -6,7 +6,7 @@
 -- %% sql
 SELECT o.order_id,p.product_name,o.quantity,o.unit_price,(o.unit_price*o.quantity) AS line_amount
 FROM order_items AS o
-FULL OUTER JOIN products p
+LEFT JOIN products p
 ON o.product_id=p.product_id
 ORDER BY o.order_id;
 
@@ -16,7 +16,7 @@ ORDER BY o.order_id;
 -- %% sql
 SELECT o.item_id,o.order_id,o.product_id
 FROM order_items AS o
-FULL OUTER JOIN products p
+LEFT JOIN products p
 ON o.product_id=p.product_id
 WHERE p.product_id IS NULL
 ORDER BY o.order_id;
