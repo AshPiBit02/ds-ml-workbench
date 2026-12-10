@@ -82,7 +82,7 @@ SELECT 'Payment Total' AS Label,SUM(amount) FROM payments WHERE order_id=1001;
 -- The correct item total is:
 --
 -- 100 + 100 = 200
--- -
--- `SUM(DISTINCT amount)`
--- returns 100
--- -
+--
+-- `SUM(DISTINCT amount)` returns 100 because it removes the repeated value, even though the two $100 rows are separate legitimate items.
+--
+-- Therefore, `SUM(DISTINCT ...)` can hide valid equal-valued rows and is not a reliable fanout fix. Aggregate each child table to one row per order before joining the summaries.
