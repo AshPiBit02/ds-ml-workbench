@@ -1,0 +1,88 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Order 1001 has multiple item rows and multiple payment rows. Join orders, order_items, and payments directly for that order.
+-- * Count the joined rows and explain how the row count is produced.
+
+-- %% sql
+SELECT o.order_id,io.item_id,p.payment_id
+FROM orders o 
+JOIN order_items io 
+ON o.order_id=io.order_id
+JOIN payments p
+ON o.order_id=p.order_id
+WHERE o.order_id=1001;
+
+-- %% sql
+SELECT COUNT(*) AS joined_row_count
+FROM orders o 
+JOIN order_items io 
+ON o.order_id=io.order_id
+JOIN payments p
+ON o.order_id=p.order_id
+WHERE o.order_id=1001;
+
+-- %% md
+-- When a parent row is joined to two different child tables that both contain multiple rows,
+-- SQL produces every possible combination of matching rows.
+--
+-- Here, order 1001 has:
+--
+-- - 3 rows in `order_items`
+-- - 3 rows in `payments`
+--
+-- then the join produces:
+--
+-- 3 × 3 = 9 rows
+--
+-- Each order item is paired with every payment row for the same order. This effect is called
+-- a **join fanout** or **multiplication of rows**.
+
+-- %% md
+-- * Compare the item total and payment total from the joined result with totals calculated directly from their own tables.
+
+-- %% sql
+SELECT SUM(io.quantity*io.unit_price) AS joined_item_total,SUM(p.amount) AS joined_total_payment
+FROM orders o 
+JOIN order_items io 
+ON o.order_id=io.order_id
+JOIN payments p
+ON o.order_id=p.order_id
+WHERE o.order_id=1001;
+
+-- %% sql
+SELECT 'Item Total' AS Label, SUM(unit_price*quantity) AS amount FROM order_items WHERE order_id=1001
+UNION ALL
+SELECT 'Payment Total' AS Label,SUM(amount) FROM payments WHERE order_id=1001;
+
+-- %% md
+-- The totals calculated from the joined result are often larger than the true totals.
+--
+-- This happens because each item row is repeated once for every matching payment row,
+-- and each payment row is repeated once for every matching item row.
+--
+-- As a result:
+--
+-- - Item amounts are counted multiple times.
+-- - Payment amounts are counted multiple times.
+--
+-- The correct totals should be calculated from each child table independently,
+-- or by aggregating each child table before joining.
+
+-- %% md
+-- # Explain why adding DISTINCT to a sum is not a generally reliable repair.
+-- * Using `SUM(DISTINCT ...)` removes duplicate values, not duplicate rows.
+--
+-- Suppose an order contains two separate item rows worth $100 each:
+--
+-- | order_item_id | amount |
+-- |---------------|---------|
+-- | 1             | 100     |
+-- | 2             | 100     |
+--
+-- The correct item total is:
+--
+-- 100 + 100 = 200
+-- -
+-- `SUM(DISTINCT amount)`
+-- returns 100
+-- -
