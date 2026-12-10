@@ -1,0 +1,235 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Use paid orders with valid customer IDs.
+-- * Find paid orders whose merchandise total is above the average paid-order total.
+
+-- %% sql
+SELECT o.* FROM orders o
+WHERE o.status='paid'
+AND o.customer_id IS NOT NULL
+AND o.order_id IN (
+    SELECT oi.order_id FROM order_items oi 
+    GROUP BY oi.order_id
+    HAVING SUM(oi.unit_price*oi.quantity)>(
+        SELECT AVG(order_total)
+          FROM (
+              SELECT SUM(oi2.quantity * oi2.unit_price) AS order_total
+              FROM orders o2
+              JOIN order_items oi2
+                  ON o2.order_id = oi2.order_id
+              WHERE o2.status = 'paid'
+                AND o2.customer_id IS NOT NULL
+              GROUP BY oi2.order_id
+          ) t
+    )
+);
+
+-- %% md
+-- * Find customers whose total paid merchandise is above the average customer total.
+
+-- %% sql
+SELECT o.customer_id,
+       SUM(oi.quantity * oi.unit_price) AS customer_total
+FROM orders o
+JOIN order_items oi
+    ON o.order_id = oi.order_id
+WHERE o.status = 'paid'
+  AND o.customer_id IS NOT NULL
+GROUP BY o.customer_id
+HAVING SUM(oi.quantity * oi.unit_price) >
+(
+    SELECT AVG(customer_total)
+    FROM (
+        SELECT SUM(oi2.quantity * oi2.unit_price) AS customer_total
+        FROM orders o2
+        JOIN order_items oi2
+            ON o2.order_id = oi2.order_id
+        WHERE o2.status = 'paid'
+          AND o2.customer_id IS NOT NULL
+        GROUP BY o2.customer_id
+    ) t
+);
+
+-- %% md
+-- # Explain how these averages use different grains and denominators.
+-- ### Different Grains and Denominators
+--
+-- The averages in these questions may look similar, but they are calculated at different levels of detail (grains), which changes the denominator used in the average.
+--
+-- #### 1. Average Paid-Order Total
+--
+-- Question:
+--
+-- > Find paid orders whose merchandise total is above the average paid-order total.
+--
+-- Here the grain is **one row per order**.
+--
+-- Example:
+--
+-- | Order | Merchandise Total |
+-- |---------|------------------|
+-- | O1 | 100 |
+-- | O2 | 200 |
+-- | O3 | 300 |
+--
+-- Average paid-order total:
+--
+-- ```text
+-- (100 + 200 + 300) / 3 = 200
+-- ```
+--
+-- - Grain: Order
+-- - Denominator: Number of paid orders (3)
+--
+-- Each order is compared against the average order total.
+--
+-- ---
+--
+-- #### 2. Average Customer Total
+--
+-- Question:
+--
+-- > Find customers whose total paid merchandise is above the average customer total.
+--
+-- First calculate one total per customer:
+--
+-- | Customer | Total Paid Merchandise |
+-- |------------|----------------------|
+-- | C1 | 300 |
+-- | C2 | 700 |
+-- | C3 | 1000 |
+--
+-- Average customer total:
+--
+-- ```text
+-- (300 + 700 + 1000) / 3 = 666.67
+-- ```
+--
+-- - Grain: Customer
+-- - Denominator: Number of customers (3)
+--
+-- Each customer is compared against the average customer total.
+--
+-- ---
+--
+-- ### Why the Results Differ
+--
+-- Suppose:
+--
+-- | Customer | Order Totals |
+-- |------------|-------------|
+-- | C1 | 100, 100, 100 |
+-- | C2 | 700 |
+--
+-- For the order-level average:
+--
+-- ```text
+-- (100 + 100 + 100 + 700) / 4 = 250
+-- ```
+--
+-- Denominator = 4 orders.
+--
+-- For the customer-level average:
+--
+-- ```text
+-- (300 + 700) / 2 = 500
+-- ```
+--
+-- Denominator = 2 customers.
+--
+-- The same data produces different averages because the units being averaged are different.
+--
+-- ---
+--
+-- ### Exam Rule
+--
+-- Before calculating an average, ask:
+--
+-- 1. What is the grain? (Order, customer, product, category, etc.)
+-- 2. What contributes one row to the average?
+-- 3. What is the denominator?
+--
+-- Different grains create different denominators, which can produce very different average values and therefore different results.
+
+-- %% md
+-- # Decide how orders with no item rows should be handled.
+-- Orders with no item rows require a business decision because they do not have a merchandise total that can be calculated from `order_items`.
+--
+-- ### Option 1: Exclude them (most common)
+--
+-- If merchandise total is defined as:
+--
+-- ```text
+-- SUM(quantity × unit_price)
+-- ```
+--
+-- then an order with no item rows has no calculable total. Using an `INNER JOIN` between `orders` and `order_items` automatically excludes such orders.
+--
+-- ```sql
+-- FROM orders o
+-- JOIN order_items oi
+--     ON o.order_id = oi.order_id
+-- ```
+--
+-- This is usually the preferred approach because the question is about merchandise totals and the order contains no merchandise data.
+--
+-- ---
+--
+-- ### Option 2: Treat them as zero-value orders
+--
+-- You could decide that an order with no item rows has a merchandise total of 0.
+--
+-- Example:
+--
+-- | order_id | merchandise_total |
+-- |-----------|------------------|
+-- | O1 | 100 |
+-- | O2 | 200 |
+-- | O3 | 0 |
+--
+-- This requires a `LEFT JOIN` and `COALESCE()`.
+--
+-- ```sql
+-- COALESCE(SUM(oi.quantity * oi.unit_price), 0)
+-- ```
+--
+-- Including these orders will lower the average merchandise total because zero-value orders are added to the denominator.
+--
+-- ---
+--
+-- ### Impact on the Average
+--
+-- Suppose paid-order totals are:
+--
+-- | Order | Total |
+-- |---------|-------|
+-- | O1 | 100 |
+-- | O2 | 200 |
+--
+-- Average excluding empty orders:
+--
+-- ```text
+-- (100 + 200) / 2 = 150
+-- ```
+--
+-- Now include an order with no item rows as 0:
+--
+-- | Order | Total |
+-- |---------|-------|
+-- | O1 | 100 |
+-- | O2 | 200 |
+-- | O3 | 0 |
+--
+-- Average:
+--
+-- ```text
+-- (100 + 200 + 0) / 3 = 100
+-- ```
+--
+-- The denominator changes from 2 orders to 3 orders, producing a different average and potentially different results.
+--
+-- ### Conclusion
+--
+-- Before writing the query, decide whether orders with no item rows represent invalid/incomplete orders that should be excluded, or valid orders whose merchandise total should be treated as zero. The choice affects both the numerator (totals) and the denominator (number of orders or customers used in the average).
+
+-- %% sql
