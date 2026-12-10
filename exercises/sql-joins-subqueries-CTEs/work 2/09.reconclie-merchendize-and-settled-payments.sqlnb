@@ -1,0 +1,46 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Build a per-order report of merchandise total and settled payment total.
+-- * Aggregate item rows to one row per order before joining.
+-- * Separately aggregate settled payment rows to one row per order before joining.
+-- * Keep orders with no matching items or settled payments.
+
+-- %% sql
+WITH item_totals AS (
+    SELECT
+        order_id,
+        SUM(unit_price * quantity) AS merchandise_total
+    FROM order_items
+    GROUP BY order_id
+),
+payment_totals AS (
+    SELECT
+        order_id,
+        SUM(amount) AS settled_payment_total
+    FROM payments
+    WHERE payment_status = 'settled'
+    GROUP BY order_id
+)
+SELECT
+    o.order_id,
+    it.merchandise_total,
+    pt.settled_payment_total
+FROM orders o
+LEFT JOIN item_totals it
+    ON o.order_id = it.order_id
+LEFT JOIN payment_totals pt
+    ON o.order_id = pt.order_id
+ORDER BY o.order_id;
+
+-- %% md
+-- # Compare merchandise and settled-payment totals without treating one as proof of the other.
+-- Merchandise totals and settled-payment totals represent different business facts and should be calculated independently.
+--
+-- - **Merchandise total** represents the value of items on the order.
+-- - **Settled-payment total** represents the amount of payment that has been successfully settled.
+--
+-- A matching merchandise total and settled-payment total does not by itself prove that the order is correct, fully delivered, or properly paid. Likewise, a difference between the totals does not automatically indicate an error. Differences can occur because of partial payments, overpayments, refunds, adjustments, timing differences, or incomplete data.
+--
+-- To compare the values fairly, aggregate order items to one row per order, aggregate settled payments to one row per order, and then join those summaries to the orders table. This avoids join fanout and allows both figures to be reported side by side.
+--
+-- Therefore, merchandise totals and settled-payment totals should be viewed as related but independent measures that help reconcile orders rather than validate one another.
