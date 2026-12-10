@@ -15,6 +15,7 @@ WHERE NOT EXISTS(
 
 -- %% md
 -- * Compare with NOT IN; check what happens when the subquery can return a NULL.
+-- The query below filters NULL customer IDs from the subquery. If a `NOT IN` subquery returns even one NULL, comparisons for otherwise-unmatched values become UNKNOWN, so no rows may qualify. `NOT EXISTS` avoids this NULL trap.
 
 -- %% sql
 SELECT c.customer_id,c.customer_name
@@ -24,7 +25,18 @@ FROM customers c WHERE c.customer_id NOT IN(
     AND customer_id IS NOT NULL
 );
 
+-- %% sql
+SELECT c.customer_id,c.customer_name
+FROM customers c
+WHERE c.customer_id NOT IN (
+    SELECT o.customer_id FROM orders o
+    UNION ALL
+    SELECT NULL
+);
+
 -- %% md
+-- This deliberately adds a NULL to the subquery to demonstrate why the `NOT IN` version can return no rows. Keep the `IS NOT NULL` guard above or use `NOT EXISTS` instead.
+--
 -- * Add a separate report that identifies customers who have never placed any order.
 
 -- %% sql
