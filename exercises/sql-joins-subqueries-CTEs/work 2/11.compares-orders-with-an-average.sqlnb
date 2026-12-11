@@ -232,4 +232,3 @@ HAVING SUM(oi.quantity * oi.unit_price) >
 --
 -- Before writing the query, decide whether orders with no item rows represent invalid/incomplete orders that should be excluded, or valid orders whose merchandise total should be treated as zero. The choice affects both the numerator (totals) and the denominator (number of orders or customers used in the average).
 
--- %% sql
