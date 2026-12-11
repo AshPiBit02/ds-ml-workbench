@@ -1,0 +1,23 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # For each customer with a known signup date and a dated paid order, calculate the days from signup to first paid order.
+-- * Use the earliest paid order date per customer.
+-- * Include customers who have no dated paid order.
+-- * Use a fixed reference date for any “days since signup” calculation.
+-- * Explain how incomplete order history could affect the “first purchase” interpretation.
+
+-- %% sql
+SELECT c.customer_id,c.customer_name,c.signup_date,
+MIN(o.order_date) AS first_paid_order,
+CAST(
+        julianday(MIN(o.order_date)) - julianday(c.signup_date)
+        AS INTEGER
+    ) AS days_from_signup_to_first_paid_order
+FROM customers c
+LEFT JOIN orders o 
+ON c.customer_id=o.customer_id
+WHERE o.status='paid'
+GROUP BY c.customer_id;
+
+-- %% md
+-- If the order history is incomplete, the earliest order available in the dataset may not be the customer's actual first purchase. Older orders could be missing, so the reported "first purchase" date may only represent the first recorded purchase in the available data rather than the customer's true first purchase.
