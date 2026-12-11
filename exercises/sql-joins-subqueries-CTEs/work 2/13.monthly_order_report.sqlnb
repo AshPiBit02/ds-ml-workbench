@@ -1,0 +1,54 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Summarize orders by month and status.
+-- * Include order count and paid-order count for each month.
+-- * Use a half-open date range to select February 2026.
+-- * Account separately for orders with missing dates.
+-- * Explain why filtering to February in WHERE excludes rows with a missing date.
+
+-- %% sql
+WITH monthly_order_report AS (
+    SELECT
+        COALESCE(STRFTIME('%Y-%m',order_date),'Missing') AS month,
+        COUNT(*) AS order_count,
+        SUM(
+            CASE
+                WHEN status = 'paid' THEN 1
+                ELSE 0
+            END
+        ) AS paid_order_count
+    FROM orders
+    GROUP BY COALESCE(STRFTIME('%Y-%m',order_date),'Missing')
+)
+SELECT *
+FROM monthly_order_report;
+
+-- %% sql
+SELECT
+    '2026-02' AS month,
+    COUNT(*) AS order_count,
+    SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) AS paid_order_count
+FROM orders
+WHERE order_date >= '2026-02-01'
+  AND order_date < '2026-03-01';
+
+-- %% md
+-- ### Reasoning
+--
+-- Filtering to February in a `WHERE` clause excludes rows with a missing date because a `NULL` date cannot be evaluated as being in February.
+--
+-- For example:
+--
+-- ```sql
+-- WHERE order_date >= '2026-02-01' AND order_date < '2026-03-01'
+-- ```
+--
+-- When `order_date` is `NULL`, either range comparison evaluates to UNKNOWN, not TRUE, so the row is excluded from the result.
+--
+-- As a result, records with missing dates are automatically filtered out by date-based conditions unless they are explicitly included with an additional condition such as:
+--
+-- ```sql
+-- OR order_date IS NULL
+-- ```
+--
+-- This is why date filtering should deliberately consider how records with missing dates should be handled.

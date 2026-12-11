@@ -1,0 +1,81 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Build one report of paid merchandise by customer region, and another by product category.
+-- * Keep customers with unknown regions visible.
+-- * Keep order items with unknown products visible in the product audit.
+-- * Reconcile each report to an independently calculated paid merchandise total.
+-- * Explain why joining region and category summaries together directly would not answer a well-defined question.
+
+-- %% sql
+WITH paid_merchandise_by_region AS (
+    SELECT
+        COALESCE(c.region, 'Unknown') AS region,
+        SUM(oi.quantity * oi.unit_price) AS total_paid_merchandise
+    FROM orders o
+    JOIN order_items oi
+        ON o.order_id = oi.order_id
+    LEFT JOIN customers c
+        ON o.customer_id = c.customer_id
+    WHERE o.status = 'paid'
+    GROUP BY COALESCE(c.region, 'Unknown')
+)
+SELECT region, total_paid_merchandise
+FROM paid_merchandise_by_region
+ORDER BY region;
+
+-- %% sql
+WITH paid_category_merchandise AS (
+    SELECT
+        COALESCE(p.category, 'Unknown') AS category,
+        SUM(oi.unit_price * oi.quantity) AS total_paid_merchandise
+    FROM order_items oi
+    JOIN orders o
+        ON oi.order_id = o.order_id
+    LEFT JOIN products p
+        ON oi.product_id = p.product_id
+    WHERE o.status = 'paid'
+    GROUP BY COALESCE(p.category, 'Unknown')
+)
+SELECT category, total_paid_merchandise
+FROM paid_category_merchandise
+ORDER BY category;
+
+-- %% sql
+SELECT
+    SUM(oi.quantity * oi.unit_price) AS total_paid_merchandise
+FROM order_items oi
+WHERE EXISTS (
+    SELECT 1
+    FROM orders o
+    WHERE o.order_id = oi.order_id
+      AND o.status = 'paid'
+);
+
+-- %% md
+-- A region summary and a category summary are aggregated at different levels of detail.
+--
+-- For example:
+--
+-- ```text
+-- Region Summary
+-- -------------
+-- East   -> 1000
+-- West   -> 2000
+-- ```
+--
+-- ```text
+-- Category Summary
+-- ---------------
+-- Electronics -> 1500
+-- Furniture   -> 1500
+-- ```
+--
+-- Joining these summaries directly would create combinations of regions and categories that were not part of the original question. The result would not represent revenue by region, revenue by category, or revenue by region-and-category.
+--
+-- To answer a well-defined question, the required business dimension must be specified explicitly, such as:
+--
+-- - Revenue by region
+-- - Revenue by category
+-- - Revenue by region and category
+--
+-- Without a common level of detail, joining the summaries can produce misleading results and potentially duplicate aggregates.
