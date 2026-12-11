@@ -1,0 +1,79 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Create a customer-level summary containing paid order count, first paid order date, and paid merchandise total.
+-- * Use separate CTEs for paid orders and item totals.
+-- * Include customers with no paid orders.
+-- * Verify that the final output has one row per customer.
+-- * Add a label for “no paid orders,” “one paid order,” or “repeat customer.”
+
+-- %% sql
+WITH paid_orders AS (
+    SELECT
+        customer_id,
+        COUNT(order_id) AS paid_order_count,
+        MIN(order_date) AS first_paid_order_date
+    FROM orders
+    WHERE status = 'paid'
+    GROUP BY customer_id
+),
+
+item_totals AS (
+    SELECT
+        o.customer_id,
+        SUM(oi.quantity * oi.unit_price) AS paid_merchandise_total
+    FROM orders o
+    JOIN order_items oi
+        ON o.order_id = oi.order_id
+    WHERE o.status = 'paid'
+    GROUP BY o.customer_id
+)
+
+SELECT
+    c.customer_id,
+    c.customer_name,
+    c.region,
+    COALESCE(po.paid_order_count, 0) AS paid_order_count,
+    po.first_paid_order_date,
+    COALESCE(it.paid_merchandise_total, 0) AS paid_merchandise_total,
+
+    CASE
+        WHEN COALESCE(po.paid_order_count, 0) = 0
+            THEN 'no paid orders'
+        WHEN po.paid_order_count = 1
+            THEN 'one paid order'
+        ELSE 'repeat customer'
+    END AS customer_type
+
+FROM customers c
+LEFT JOIN paid_orders po
+    ON c.customer_id = po.customer_id
+LEFT JOIN item_totals it
+    ON c.customer_id = it.customer_id;
+
+-- %% sql
+WITH paid_order_summary AS (
+    SELECT
+        o.order_id,
+        o.customer_id,
+        o.order_date,
+        SUM(oi.quantity * oi.unit_price) AS order_total
+    FROM orders o
+    JOIN order_items oi
+        ON o.order_id = oi.order_id
+    WHERE o.status = 'paid'
+    GROUP BY
+        o.order_id,
+        o.customer_id,
+        o.order_date
+),
+customer_level_summary AS (
+    SELECT
+        customer_id,
+        COUNT(*) AS paid_order_count,
+        MIN(order_date) AS first_paid_order_date,
+        SUM(order_total) AS paid_merchandise_total
+    FROM paid_order_summary
+    GROUP BY customer_id
+)
+SELECT *
+FROM customer_level_summary;
