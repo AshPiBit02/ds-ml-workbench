@@ -7,34 +7,38 @@
 -- * Explain why joining region and category summaries together directly would not answer a well-defined question.
 
 -- %% sql
-WITH customer_paid_merchandise AS(
-    SELECT o.customer_id,SUM(oi.quantity*oi.unit_price) AS paid_merchandise
-    FROM orders o 
-    LEFT JOIN order_items oi 
-    ON o.order_id=oi.order_id
-    WHERE o.status='paid'
-    GROUP BY o.customer_id
-), regional_paid_merchandise AS (
-    SELECT COALESCE(c.region,'Unknown') AS region,cpm.paid_merchandise,SUM(paid_merchandise) AS total_paid_merchandise
-    FROM customers c
-    LEFT JOIN customer_paid_merchandise cpm
-    ON c.customer_id=cpm.customer_id
-    GROUP BY COALESCE(c.region,'Unknown')
+WITH paid_merchandise_by_region AS (
+    SELECT
+        COALESCE(c.region, 'Unknown') AS region,
+        SUM(oi.quantity * oi.unit_price) AS total_paid_merchandise
+    FROM orders o
+    JOIN order_items oi
+        ON o.order_id = oi.order_id
+    LEFT JOIN customers c
+        ON o.customer_id = c.customer_id
+    WHERE o.status = 'paid'
+    GROUP BY COALESCE(c.region, 'Unknown')
 )
-SELECT * FROM regional_paid_merchandise;
+SELECT region, total_paid_merchandise
+FROM paid_merchandise_by_region
+ORDER BY region;
 
 -- %% sql
 WITH paid_category_merchandise AS (
-    SELECT COALESCE(p.category,'Unknown') AS category,SUM(o.unit_price*o.quantity) AS total_paid_merchandise
-FROM products p 
-RIGHT JOIN order_items o
-ON p.product_id=o.product_id
-WHERE EXISTS(
-    SELECT 1 FROM orders oo
-    WHERE o.order_id=oo.order_id AND oo.status='paid'
+    SELECT
+        COALESCE(p.category, 'Unknown') AS category,
+        SUM(oi.unit_price * oi.quantity) AS total_paid_merchandise
+    FROM order_items oi
+    JOIN orders o
+        ON oi.order_id = o.order_id
+    LEFT JOIN products p
+        ON oi.product_id = p.product_id
+    WHERE o.status = 'paid'
+    GROUP BY COALESCE(p.category, 'Unknown')
 )
-GROUP BY COALESCE(p.category,'Unknown'))
-SELECT * FROM paid_category_merchandise;
+SELECT category, total_paid_merchandise
+FROM paid_category_merchandise
+ORDER BY category;
 
 -- %% sql
 SELECT
