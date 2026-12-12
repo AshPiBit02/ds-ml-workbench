@@ -1,0 +1,35 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Create an order-level report with merchandise total, settled payment total, and their difference.
+-- * Aggregate order items and payments independently before joining.
+-- * Include orders without item rows or settled payments.
+-- * Flag orders where settled payments are lower than, equal to, or higher than merchandise total.
+-- * Exclude pending and void payments from collected cash, and explain the choice.
+
+-- %% sql
+WITH order_wise_merchandise AS(
+    SELECT order_id,SUM(quantity*unit_price) AS merchandise_total
+    FROM order_items 
+    GROUP BY order_id
+    ORDER BY order_id
+),settled_payment_order AS (
+    SELECT order_id,SUM(amount) AS settled_payment_total
+    FROM payments WHERE payment_status='settled'
+    GROUP BY order_id
+    ORDER BY order_id
+),
+order_level_report AS (
+    SELECT o.order_id,owm.merchandise_total,spo.settled_payment_total,(owm.merchandise_total-spo.settled_payment_total) AS amount_difference,
+    CASE
+    WHEN (owm.merchandise_total-spo.settled_payment_total)>0 THEN 'higher than merchandise'
+    WHEN (owm.merchandise_total-spo.settled_payment_total)=0 THEN 'equal to merchandise'
+    WHEN (owm.merchandise_total-spo.settled_payment_total)<0 THEN 'lower than merchandise'
+    ELSE NULL END AS settled_payment
+
+    FROM orders o
+    LEFT JOIN order_wise_merchandise owm
+    ON o.order_id=owm.order_id
+    LEFT JOIN settled_payment_order spo
+    ON o.order_id=spo.order_id
+)
+SELECT * FROM order_level_report;
