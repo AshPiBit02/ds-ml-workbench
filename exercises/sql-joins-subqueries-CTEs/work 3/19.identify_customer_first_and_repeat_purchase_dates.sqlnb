@@ -1,0 +1,85 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # For each customer, report their first and second dated paid orders.
+-- * Use a self-join, correlated subquery, or other approach that preserves one row per customer.
+-- * Ensure customers with fewer than two dated paid orders remain visible.
+-- * Calculate days between the first and second orders when both exist.
+-- * Explain how tied order dates should be handled if multiple orders occur on the same day.
+
+-- %% sql
+SELECT
+    c.customer_id,
+    c.customer_name,
+
+    (
+        SELECT MIN(o1.order_date)
+        FROM orders o1
+        WHERE o1.customer_id = c.customer_id
+          AND o1.status = 'paid'
+          AND o1.order_date IS NOT NULL
+    ) AS first_paid_order_date,
+
+    (
+        SELECT MIN(o2.order_date)
+        FROM orders o2
+        WHERE o2.customer_id = c.customer_id
+          AND o2.status = 'paid'
+          AND o2.order_date IS NOT NULL
+          AND o2.order_date >
+              (
+                  SELECT MIN(o3.order_date)
+                  FROM orders o3
+                  WHERE o3.customer_id = c.customer_id
+                    AND o3.status = 'paid'
+                    AND o3.order_date IS NOT NULL
+              )
+    ) AS second_paid_order_date,
+
+    (
+        julianday(
+            (
+                SELECT MIN(o2.order_date)
+                FROM orders o2
+                WHERE o2.customer_id = c.customer_id
+                  AND o2.status = 'paid'
+                  AND o2.order_date IS NOT NULL
+                  AND o2.order_date >
+                      (
+                          SELECT MIN(o3.order_date)
+                          FROM orders o3
+                          WHERE o3.customer_id = c.customer_id
+                            AND o3.status = 'paid'
+                            AND o3.order_date IS NOT NULL
+                      )
+            )
+        )
+        -
+        julianday(
+            (
+                SELECT MIN(o1.order_date)
+                FROM orders o1
+                WHERE o1.customer_id = c.customer_id
+                  AND o1.status = 'paid'
+                  AND o1.order_date IS NOT NULL
+            )
+        )
+    ) AS days_between_orders
+
+FROM customers c;
+
+-- %% md
+-- The query returns one row per customer by starting from the customers table and using correlated subqueries to identify the first and second dated paid orders.
+--
+-- Customers with fewer than two dated paid orders remain visible because the query starts from `customers`. If a customer has no paid orders, both order dates are NULL. If a customer has only one dated paid order, the second date and day difference are NULL.
+--
+-- The day difference is calculated using:
+--
+-- ```sql
+-- julianday(second_paid_order_date)
+-- -
+-- julianday(first_paid_order_date)
+-- ```
+--
+-- and is only available when both dates exist.
+--
+-- If multiple paid orders occur on the same day, the definition of "first" and "second" becomes ambiguous because the dates are tied. A deterministic tie-breaker such as `order_id` should be added to establish a consistent ordering. Otherwise, multiple orders on the same date may not have a well-defined first and second order.
