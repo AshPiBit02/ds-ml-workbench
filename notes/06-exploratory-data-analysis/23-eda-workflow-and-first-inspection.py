@@ -65,7 +65,7 @@ print("Analysis-only row IDs unique:", penguins["source_row_id"].is_unique)
 # 5. Separate variable types for choosing appropriate analyses.
 numeric_columns = penguins.select_dtypes(include="number").columns.tolist()
 categorical_columns = penguins.select_dtypes(
-    include=["object", "category", "bool"]
+    include=["object", "category", "bool", "str"]
 ).columns.tolist()
 
 print("\nNumeric columns:", numeric_columns)
