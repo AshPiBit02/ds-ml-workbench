@@ -36,3 +36,57 @@ WHERE NOT EXISTS (
       AND o.order_date >= date('2026-03-31', '-60 days')
       AND o.order_date <= '2026-03-31'
 );
+
+-- %% md
+-- The cutoff date is `2026-03-31`.
+--
+-- The 60-day lookback window begins on:
+--
+-- ```sql
+-- date('2026-03-31', '-60 days')
+-- ```
+--
+-- and ends on:
+--
+-- ```sql
+-- '2026-03-31'
+-- ```
+--
+-- Using:
+--
+-- ```sql
+-- order_date >= date('2026-03-31', '-60 days')
+-- AND order_date <= '2026-03-31'
+-- ```
+--
+-- includes both boundary dates. Therefore, a paid order placed exactly on the cutoff date (`2026-03-31`) is considered within the 60-day window.
+--
+-- Customers with no paid orders are included because:
+--
+-- - In the aggregation approach, the `LEFT JOIN` produces a NULL latest paid order date.
+-- - In the `NOT EXISTS` approach, no qualifying paid order exists, so the customer satisfies the condition.
+--
+-- ### Comparing the Approaches
+--
+-- **Latest-Date Aggregation**
+--
+-- ```sql
+-- MAX(order_date)
+-- ```
+--
+-- - Finds the customer's most recent paid order.
+-- - Easy to report the latest paid order date.
+-- - Useful when the report needs customer activity metrics.
+--
+-- **NOT EXISTS**
+--
+-- ```sql
+-- WHERE NOT EXISTS (...)
+-- ```
+--
+-- - Directly answers the business question:
+--   "Which customers have no paid orders in the last 60 days?"
+-- - Does not require calculating a latest order date.
+-- - Naturally includes customers who never had a paid order.
+--
+-- Both approaches can return the same set of customers, but `NOT EXISTS` expresses the business rule more directly, while the aggregation approach provides additional context by showing the customer's latest paid order date.
