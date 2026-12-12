@@ -7,29 +7,58 @@
 -- * Exclude pending and void payments from collected cash, and explain the choice.
 
 -- %% sql
-WITH order_wise_merchandise AS(
-    SELECT order_id,SUM(quantity*unit_price) AS merchandise_total
-    FROM order_items 
+WITH order_wise_merchandise AS (
+    SELECT
+        order_id,
+        SUM(quantity * unit_price) AS merchandise_total
+    FROM order_items
     GROUP BY order_id
-    ORDER BY order_id
-),settled_payment_order AS (
-    SELECT order_id,SUM(amount) AS settled_payment_total
-    FROM payments WHERE payment_status='settled'
+),
+settled_payment_order AS (
+    SELECT
+        order_id,
+        SUM(amount) AS settled_payment_total
+    FROM payments
+    WHERE payment_status = 'settled'
     GROUP BY order_id
-    ORDER BY order_id
 ),
 order_level_report AS (
-    SELECT o.order_id,owm.merchandise_total,spo.settled_payment_total,(owm.merchandise_total-spo.settled_payment_total) AS amount_difference,
-    CASE
-    WHEN (owm.merchandise_total-spo.settled_payment_total)>0 THEN 'higher than merchandise'
-    WHEN (owm.merchandise_total-spo.settled_payment_total)=0 THEN 'equal to merchandise'
-    WHEN (owm.merchandise_total-spo.settled_payment_total)<0 THEN 'lower than merchandise'
-    ELSE NULL END AS settled_payment
+    SELECT
+        o.order_id,
+        owm.merchandise_total,
+        spo.settled_payment_total,
+
+        owm.merchandise_total - spo.settled_payment_total
+            AS amount_difference,
+
+        CASE
+            WHEN owm.merchandise_total IS NULL
+                THEN 'missing merchandise'
+
+            WHEN spo.settled_payment_total IS NULL
+                THEN 'missing settled payment'
+
+            WHEN spo.settled_payment_total < owm.merchandise_total
+                THEN 'settled payments lower than merchandise'
+
+            WHEN spo.settled_payment_total = owm.merchandise_total
+                THEN 'settled payments equal to merchandise'
+
+            WHEN spo.settled_payment_total > owm.merchandise_total
+                THEN 'settled payments higher than merchandise'
+        END AS reconciliation_status
 
     FROM orders o
     LEFT JOIN order_wise_merchandise owm
-    ON o.order_id=owm.order_id
+        ON o.order_id = owm.order_id
     LEFT JOIN settled_payment_order spo
-    ON o.order_id=spo.order_id
+        ON o.order_id = spo.order_id
 )
-SELECT * FROM order_level_report;
+
+SELECT *
+FROM order_level_report;
+
+-- %% md
+-- Pending and void payments are excluded because they do not represent cash that has been successfully collected. A pending payment may still fail or be cancelled, while a void payment has been invalidated and will not be received.
+--
+-- Therefore, only settled payments should be included when measuring collected cash. This ensures that the payment total reflects actual received funds rather than expected or cancelled transactions.
