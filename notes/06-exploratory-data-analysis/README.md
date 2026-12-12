@@ -37,6 +37,23 @@ examples retain them unless a specific calculation requires complete
 observations. The helper in `dataset.py` downloads the raw file when called,
 so initial execution requires an internet connection.
 
+## Setup and execution
+
+From the repository root, install the libraries used by the practical files
+and run them in order:
+
+```bash
+python -m pip install pandas matplotlib seaborn
+python notes/06-exploratory-data-analysis/23-eda-workflow-and-first-inspection.py
+python notes/06-exploratory-data-analysis/24-univariate-analysis.py
+python notes/06-exploratory-data-analysis/25-bivariate-analysis-and-group-comparisons.py
+python notes/06-exploratory-data-analysis/26-distributions-outliers-and-missingness.py
+python notes/06-exploratory-data-analysis/27-correlation-and-interpretation.py
+```
+
+Each analysis script can also be run independently. The plotting examples open
+figures; close each figure window to continue.
+
 ## Recommended order
 
 1. `23-eda-workflow-and-first-inspection.py`
@@ -59,6 +76,9 @@ define a question
 
 For each analysis, state the population represented, the unit of observation,
 the variables involved, the number of usable records, and any exclusions.
+Separate the observation ("body mass differs across the observed species")
+from a hypothesis about why it differs, then list evidence needed to evaluate
+that hypothesis.
 
 ## Important principles
 
