@@ -1,6 +1,6 @@
 -- sqlnb v1 {"connection":"Scratch SQLite"}
 -- %% md
--- # Calculate settled merchandise totals per month for dated paid orders.
+-- # Calculate paid merchandise totals per month for dated paid orders.
 -- * Produce the monthly totals first.
 -- * Compare each month with the previous calendar month, including the revenue difference.
 -- * Keep the earliest month’s previous-month value explicitly missing or otherwise clearly defined.
@@ -10,7 +10,7 @@
 WITH monthly_totals AS (
     SELECT
         STRFTIME('%Y-%m', o.order_date) AS month,
-        SUM(oi.quantity * oi.unit_price) AS settled_merchandise_total
+        SUM(oi.quantity * oi.unit_price) AS paid_merchandise_total
     FROM orders o
     JOIN order_items oi
         ON o.order_id = oi.order_id
@@ -20,15 +20,15 @@ WITH monthly_totals AS (
 )
 SELECT
     month,
-    settled_merchandise_total,
+    paid_merchandise_total,
 
-    LAG(settled_merchandise_total) OVER (
+    LAG(paid_merchandise_total) OVER (
         ORDER BY month
     ) AS previous_month_total,
 
-    settled_merchandise_total
+    paid_merchandise_total
     -
-    LAG(settled_merchandise_total) OVER (
+    LAG(paid_merchandise_total) OVER (
         ORDER BY month
     ) AS revenue_difference
 
@@ -36,7 +36,7 @@ FROM monthly_totals
 ORDER BY month;
 
 -- %% md
--- The first query calculates settled merchandise totals by month using paid orders with known dates. Merchandise revenue is calculated from order items as:
+-- This query calculates paid merchandise totals by month using paid orders with known dates. It sums item merchandise, not settled payment cash. Merchandise revenue is calculated from order items as:
 --
 -- ```sql
 -- quantity * unit_price
