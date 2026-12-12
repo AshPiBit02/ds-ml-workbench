@@ -1,0 +1,49 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Calculate settled merchandise totals per month for dated paid orders.
+-- * Produce the monthly totals first.
+-- * Compare each month with the previous calendar month, including the revenue difference.
+-- * Keep the earliest month’s previous-month value explicitly missing or otherwise clearly defined.
+-- * Explain how a missing month in the source affects a month-to-month comparison.
+
+-- %% sql
+WITH monthly_totals AS (
+    SELECT
+        STRFTIME('%Y-%m', o.order_date) AS month,
+        SUM(oi.quantity * oi.unit_price) AS settled_merchandise_total
+    FROM orders o
+    JOIN order_items oi
+        ON o.order_id = oi.order_id
+    WHERE o.status = 'paid'
+      AND o.order_date IS NOT NULL
+    GROUP BY STRFTIME('%Y-%m', o.order_date)
+)
+SELECT
+    month,
+    settled_merchandise_total,
+
+    LAG(settled_merchandise_total) OVER (
+        ORDER BY month
+    ) AS previous_month_total,
+
+    settled_merchandise_total
+    -
+    LAG(settled_merchandise_total) OVER (
+        ORDER BY month
+    ) AS revenue_difference
+
+FROM monthly_totals
+ORDER BY month;
+
+-- %% md
+-- The first query calculates settled merchandise totals by month using paid orders with known dates. Merchandise revenue is calculated from order items as:
+--
+-- ```sql
+-- quantity * unit_price
+-- ```
+--
+-- The second query uses `LAG()` to retrieve the previous month's revenue and compare it with the current month's revenue.
+--
+-- The earliest month has no previous month in the dataset, so `LAG()` returns `NULL`. This is appropriate because there is no prior month available for comparison. The previous-month value and revenue difference should therefore remain explicitly missing (`NULL`) rather than being replaced with zero.
+--
+-- A missing month in the source data can affect month-to-month analysis. For example, if there are records for January and March but none for February, the comparison will be made directly between January and March. As a result, the reported difference is not a true month-over-month change because one calendar month is absent from the dataset. Accurate month-to-month analysis may require generating a complete calendar and including missing months with zero or missing totals, depending on the business rules.
