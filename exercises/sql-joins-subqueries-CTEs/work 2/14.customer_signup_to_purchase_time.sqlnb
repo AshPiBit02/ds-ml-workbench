@@ -7,17 +7,28 @@
 -- * Explain how incomplete order history could affect the “first purchase” interpretation.
 
 -- %% sql
-SELECT c.customer_id,c.customer_name,c.signup_date,
-MIN(o.order_date) AS first_paid_order,
-CAST(
-        julianday(MIN(o.order_date)) - julianday(c.signup_date)
-        AS INTEGER
-    ) AS days_from_signup_to_first_paid_order
+SELECT
+    c.customer_id,
+    c.customer_name,
+    c.signup_date,
+    MIN(o.order_date) AS first_paid_order,
+    CASE
+        WHEN c.signup_date IS NOT NULL AND MIN(o.order_date) IS NOT NULL
+        THEN CAST(julianday(MIN(o.order_date)) - julianday(c.signup_date) AS INTEGER)
+    END AS days_from_signup_to_first_paid_order,
+    CASE
+        WHEN c.signup_date IS NOT NULL
+        THEN CAST(julianday('2026-03-31') - julianday(c.signup_date) AS INTEGER)
+    END AS days_since_signup_as_of_2026_03_31
 FROM customers c
-LEFT JOIN orders o 
-ON c.customer_id=o.customer_id
-WHERE o.status='paid'
-GROUP BY c.customer_id;
+LEFT JOIN orders o
+    ON c.customer_id = o.customer_id
+   AND o.status = 'paid'
+   AND o.order_date IS NOT NULL
+GROUP BY c.customer_id, c.customer_name, c.signup_date
+ORDER BY c.customer_id;
 
 -- %% md
+-- The fixed reference date `2026-03-31` makes the days-since-signup value reproducible. Customers without a dated paid order remain in the output, with first-purchase fields left NULL.
+--
 -- If the order history is incomplete, the earliest order available in the dataset may not be the customer's actual first purchase. Older orders could be missing, so the reported "first purchase" date may only represent the first recorded purchase in the available data rather than the customer's true first purchase.

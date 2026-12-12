@@ -25,17 +25,12 @@ FROM monthly_order_report;
 
 -- %% sql
 SELECT
-        order_date,
-        COUNT(*) AS order_count,
-        SUM(
-            CASE
-                WHEN status = 'paid' THEN 1
-                ELSE 0
-            END
-        ) AS paid_order_count
-    FROM orders
-    WHERE order_date >= '2026-02-01' AND order_date<'2026-03-01'
-    GROUP BY order_date
+    '2026-02' AS month,
+    COUNT(*) AS order_count,
+    SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) AS paid_order_count
+FROM orders
+WHERE order_date >= '2026-02-01'
+  AND order_date < '2026-03-01';
 
 -- %% md
 -- ### Reasoning
@@ -48,16 +43,7 @@ SELECT
 -- WHERE order_date >= '2026-02-01' AND order_date < '2026-03-01'
 -- ```
 --
--- When `order_date` is `NULL`, the expression:
---
---
--- The comparison:
---
--- ```sql
--- NULL = '2025-02'
--- ```
---
--- does not evaluate to `TRUE`, so the row is excluded from the result.
+-- When `order_date` is `NULL`, either range comparison evaluates to UNKNOWN, not TRUE, so the row is excluded from the result.
 --
 -- As a result, records with missing dates are automatically filtered out by date-based conditions unless they are explicitly included with an additional condition such as:
 --
