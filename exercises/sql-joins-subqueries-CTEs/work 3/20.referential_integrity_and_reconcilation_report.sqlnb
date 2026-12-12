@@ -71,29 +71,44 @@ LEFT JOIN orders o
 WHERE o.order_id IS NULL;
 
 -- %% sql
-WITH item_totals AS (
-    SELECT
-        order_id,
-        SUM(quantity * unit_price) AS order_total
-    FROM order_items
-    GROUP BY order_id
-)
 SELECT
-    SUM(order_total) AS aggregated_item_total
-FROM item_totals;
+    (SELECT SUM(quantity * unit_price) FROM order_items) AS source_item_total,
+    (SELECT SUM(order_total)
+     FROM (
+         SELECT order_id, SUM(quantity * unit_price) AS order_total
+         FROM order_items
+         GROUP BY order_id
+     )) AS aggregated_item_total,
+    (SELECT SUM(amount) FROM payments WHERE payment_status = 'settled') AS source_settled_payment_total,
+    (SELECT SUM(payment_total)
+     FROM (
+         SELECT order_id, SUM(amount) AS payment_total
+         FROM payments
+         WHERE payment_status = 'settled'
+         GROUP BY order_id
+     )) AS aggregated_settled_payment_total;
 
 -- %% sql
-WITH payment_totals AS (
-    SELECT
-        order_id,
-        SUM(amount) AS payment_total
-    FROM payments
-    WHERE payment_status = 'settled'
-    GROUP BY order_id
-)
-SELECT
-    SUM(payment_total) AS aggregated_payment_total
-FROM payment_totals;
+SELECT 'Unmatched Order Customer' AS issue_type,
+       o.order_id AS source_id,
+       o.customer_id AS unmatched_reference_id
+FROM orders o
+LEFT JOIN customers c ON o.customer_id = c.customer_id
+WHERE c.customer_id IS NULL
+UNION ALL
+SELECT 'Unmatched Item Product',
+       oi.item_id,
+       oi.product_id
+FROM order_items oi
+LEFT JOIN products p ON oi.product_id = p.product_id
+WHERE p.product_id IS NULL
+UNION ALL
+SELECT 'Unmatched Payment Order',
+       p.payment_id,
+       p.order_id
+FROM payments p
+LEFT JOIN orders o ON p.order_id = o.order_id
+WHERE o.order_id IS NULL;
 
 -- %% md
 -- The audit report checks both referential integrity and reconciliation.
@@ -106,7 +121,7 @@ FROM payment_totals;
 --
 -- Unmatched records are reported with their original IDs so that they can be investigated and corrected.
 --
--- Reconciliation checks compare totals calculated directly from source tables with totals calculated after aggregation. Matching totals provide evidence that aggregation logic has not lost or duplicated data.
+-- Reconciliation checks compare totals calculated directly from source tables with totals calculated after aggregation. The query returns both values side by side for merchandise and settled payments so discrepancies can be investigated. Matching totals provide evidence that aggregation logic has not lost or duplicated data.
 --
 -- ### Findings That Should Block Publication
 --
