@@ -7,65 +7,36 @@
 -- * Explain how tied order dates should be handled if multiple orders occur on the same day.
 
 -- %% sql
+WITH ranked_paid_orders AS (
+    SELECT
+        customer_id,
+        order_id,
+        order_date,
+        ROW_NUMBER() OVER (
+            PARTITION BY customer_id
+            ORDER BY order_date, order_id
+        ) AS purchase_number
+    FROM orders
+    WHERE status = 'paid'
+      AND order_date IS NOT NULL
+)
 SELECT
     c.customer_id,
     c.customer_name,
-
-    (
-        SELECT MIN(o1.order_date)
-        FROM orders o1
-        WHERE o1.customer_id = c.customer_id
-          AND o1.status = 'paid'
-          AND o1.order_date IS NOT NULL
-    ) AS first_paid_order_date,
-
-    (
-        SELECT MIN(o2.order_date)
-        FROM orders o2
-        WHERE o2.customer_id = c.customer_id
-          AND o2.status = 'paid'
-          AND o2.order_date IS NOT NULL
-          AND o2.order_date >
-              (
-                  SELECT MIN(o3.order_date)
-                  FROM orders o3
-                  WHERE o3.customer_id = c.customer_id
-                    AND o3.status = 'paid'
-                    AND o3.order_date IS NOT NULL
-              )
-    ) AS second_paid_order_date,
-
-    (
-        julianday(
-            (
-                SELECT MIN(o2.order_date)
-                FROM orders o2
-                WHERE o2.customer_id = c.customer_id
-                  AND o2.status = 'paid'
-                  AND o2.order_date IS NOT NULL
-                  AND o2.order_date >
-                      (
-                          SELECT MIN(o3.order_date)
-                          FROM orders o3
-                          WHERE o3.customer_id = c.customer_id
-                            AND o3.status = 'paid'
-                            AND o3.order_date IS NOT NULL
-                      )
-            )
-        )
-        -
-        julianday(
-            (
-                SELECT MIN(o1.order_date)
-                FROM orders o1
-                WHERE o1.customer_id = c.customer_id
-                  AND o1.status = 'paid'
-                  AND o1.order_date IS NOT NULL
-            )
-        )
+    first_order.order_date AS first_paid_order_date,
+    second_order.order_date AS second_paid_order_date,
+    CAST(
+        julianday(second_order.order_date) - julianday(first_order.order_date)
+        AS INTEGER
     ) AS days_between_orders
-
-FROM customers c;
+FROM customers c
+LEFT JOIN ranked_paid_orders first_order
+    ON first_order.customer_id = c.customer_id
+   AND first_order.purchase_number = 1
+LEFT JOIN ranked_paid_orders second_order
+    ON second_order.customer_id = c.customer_id
+   AND second_order.purchase_number = 2
+ORDER BY c.customer_id;
 
 -- %% md
 -- The query returns one row per customer by starting from the customers table and using correlated subqueries to identify the first and second dated paid orders.
@@ -82,4 +53,4 @@ FROM customers c;
 --
 -- and is only available when both dates exist.
 --
--- If multiple paid orders occur on the same day, the definition of "first" and "second" becomes ambiguous because the dates are tied. A deterministic tie-breaker such as `order_id` should be added to establish a consistent ordering. Otherwise, multiple orders on the same date may not have a well-defined first and second order.
+-- If multiple paid orders occur on the same day, the query orders them by `order_id` after `order_date`. This deterministic tie-breaker makes the first and second orders reproducible; their day difference can correctly be zero.
