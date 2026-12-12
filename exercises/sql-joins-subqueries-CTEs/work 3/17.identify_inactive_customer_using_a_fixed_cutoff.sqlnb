@@ -22,7 +22,7 @@ FROM customers c
 LEFT JOIN latest_paid_order lpo
     ON c.customer_id = lpo.customer_id
 WHERE lpo.latest_paid_order_date IS NULL
-   OR lpo.latest_paid_order_date < date('2026-03-31', '-60 days');
+   OR lpo.latest_paid_order_date <= date('2026-03-31', '-60 days');
 
 -- %% sql
  SELECT
@@ -33,14 +33,14 @@ WHERE NOT EXISTS (
     FROM orders o
     WHERE o.customer_id = c.customer_id
       AND o.status = 'paid'
-      AND o.order_date >= date('2026-03-31', '-60 days')
+      AND o.order_date > date('2026-03-31', '-60 days')
       AND o.order_date <= '2026-03-31'
 );
 
 -- %% md
 -- The cutoff date is `2026-03-31`.
 --
--- The 60-day lookback window begins on:
+-- The 60-day lookback window is `(2026-01-30, 2026-03-31]`: it includes the cutoff day and preceding 59 calendar days, but excludes the date exactly 60 days before the cutoff.
 --
 -- ```sql
 -- date('2026-03-31', '-60 days')
@@ -55,11 +55,11 @@ WHERE NOT EXISTS (
 -- Using:
 --
 -- ```sql
--- order_date >= date('2026-03-31', '-60 days')
+-- order_date > date('2026-03-31', '-60 days')
 -- AND order_date <= '2026-03-31'
 -- ```
 --
--- includes both boundary dates. Therefore, a paid order placed exactly on the cutoff date (`2026-03-31`) is considered within the 60-day window.
+-- excludes the lower boundary and includes the cutoff date. A paid order on `2026-03-31` is active; an order on `2026-01-30` is outside the 60-day window.
 --
 -- Customers with no paid orders are included because:
 --
