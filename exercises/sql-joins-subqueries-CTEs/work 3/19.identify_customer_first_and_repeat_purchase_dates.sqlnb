@@ -1,0 +1,56 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # For each customer, report their first and second dated paid orders.
+-- * Use a self-join, correlated subquery, or other approach that preserves one row per customer.
+-- * Ensure customers with fewer than two dated paid orders remain visible.
+-- * Calculate days between the first and second orders when both exist.
+-- * Explain how tied order dates should be handled if multiple orders occur on the same day.
+
+-- %% sql
+WITH ranked_paid_orders AS (
+    SELECT
+        customer_id,
+        order_id,
+        order_date,
+        ROW_NUMBER() OVER (
+            PARTITION BY customer_id
+            ORDER BY order_date, order_id
+        ) AS purchase_number
+    FROM orders
+    WHERE status = 'paid'
+      AND order_date IS NOT NULL
+)
+SELECT
+    c.customer_id,
+    c.customer_name,
+    first_order.order_date AS first_paid_order_date,
+    second_order.order_date AS second_paid_order_date,
+    CAST(
+        julianday(second_order.order_date) - julianday(first_order.order_date)
+        AS INTEGER
+    ) AS days_between_orders
+FROM customers c
+LEFT JOIN ranked_paid_orders first_order
+    ON first_order.customer_id = c.customer_id
+   AND first_order.purchase_number = 1
+LEFT JOIN ranked_paid_orders second_order
+    ON second_order.customer_id = c.customer_id
+   AND second_order.purchase_number = 2
+ORDER BY c.customer_id;
+
+-- %% md
+-- The query returns one row per customer by starting from the customers table and using correlated subqueries to identify the first and second dated paid orders.
+--
+-- Customers with fewer than two dated paid orders remain visible because the query starts from `customers`. If a customer has no paid orders, both order dates are NULL. If a customer has only one dated paid order, the second date and day difference are NULL.
+--
+-- The day difference is calculated using:
+--
+-- ```sql
+-- julianday(second_paid_order_date)
+-- -
+-- julianday(first_paid_order_date)
+-- ```
+--
+-- and is only available when both dates exist.
+--
+-- If multiple paid orders occur on the same day, the query orders them by `order_id` after `order_date`. This deterministic tie-breaker makes the first and second orders reproducible; their day difference can correctly be zero.

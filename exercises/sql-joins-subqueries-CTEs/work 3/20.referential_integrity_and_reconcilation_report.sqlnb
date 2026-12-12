@@ -1,0 +1,140 @@
+-- sqlnb v1 {"connection":"Scratch SQLite"}
+-- %% md
+-- # Create an auditable report covering customers, orders, items, products, and payments.
+-- * Count unmatched orders, unmatched item products, and unmatched payment orders.
+-- * Report source row counts and distinct key counts for each table.
+-- * Reconcile item and payment totals before and after any aggregation or join.
+-- * Preserve the original IDs of flagged records for follow-up.
+-- * Explain which findings should block publication of a report and which should be documented for investigation.
+
+-- %% sql
+SELECT 'customers' AS table_name,
+       COUNT(*) AS row_count,
+       COUNT(DISTINCT customer_id) AS distinct_keys
+FROM customers
+
+UNION ALL
+
+SELECT 'orders',
+       COUNT(*),
+       COUNT(DISTINCT order_id)
+FROM orders
+
+UNION ALL
+
+SELECT 'order_items',
+       COUNT(*),
+       COUNT(DISTINCT item_id)
+FROM order_items
+
+UNION ALL
+
+SELECT 'products',
+       COUNT(*),
+       COUNT(DISTINCT product_id)
+FROM products
+
+UNION ALL
+
+SELECT 'payments',
+       COUNT(*),
+       COUNT(DISTINCT payment_id)
+FROM payments;
+
+-- %% sql
+SELECT
+    'Unmatched Orders' AS check_type,
+    COUNT(*) AS issue_count
+FROM orders o
+LEFT JOIN customers c
+    ON o.customer_id = c.customer_id
+WHERE c.customer_id IS NULL
+
+UNION ALL
+
+SELECT
+    'Unmatched Item Products',
+    COUNT(*)
+FROM order_items oi
+LEFT JOIN products p
+    ON oi.product_id = p.product_id
+WHERE p.product_id IS NULL
+
+UNION ALL
+
+SELECT
+    'Unmatched Payment Orders',
+    COUNT(*)
+FROM payments p
+LEFT JOIN orders o
+    ON p.order_id = o.order_id
+WHERE o.order_id IS NULL;
+
+-- %% sql
+SELECT
+    (SELECT SUM(quantity * unit_price) FROM order_items) AS source_item_total,
+    (SELECT SUM(order_total)
+     FROM (
+         SELECT order_id, SUM(quantity * unit_price) AS order_total
+         FROM order_items
+         GROUP BY order_id
+     )) AS aggregated_item_total,
+    (SELECT SUM(amount) FROM payments WHERE payment_status = 'settled') AS source_settled_payment_total,
+    (SELECT SUM(payment_total)
+     FROM (
+         SELECT order_id, SUM(amount) AS payment_total
+         FROM payments
+         WHERE payment_status = 'settled'
+         GROUP BY order_id
+     )) AS aggregated_settled_payment_total;
+
+-- %% sql
+SELECT 'Unmatched Order Customer' AS issue_type,
+       o.order_id AS source_id,
+       o.customer_id AS unmatched_reference_id
+FROM orders o
+LEFT JOIN customers c ON o.customer_id = c.customer_id
+WHERE c.customer_id IS NULL
+UNION ALL
+SELECT 'Unmatched Item Product',
+       oi.item_id,
+       oi.product_id
+FROM order_items oi
+LEFT JOIN products p ON oi.product_id = p.product_id
+WHERE p.product_id IS NULL
+UNION ALL
+SELECT 'Unmatched Payment Order',
+       p.payment_id,
+       p.order_id
+FROM payments p
+LEFT JOIN orders o ON p.order_id = o.order_id
+WHERE o.order_id IS NULL;
+
+-- %% md
+-- The audit report checks both referential integrity and reconciliation.
+--
+-- Referential integrity checks ensure that:
+--
+-- - Every order references a valid customer.
+-- - Every order item references a valid product.
+-- - Every payment references a valid order.
+--
+-- Unmatched records are reported with their original IDs so that they can be investigated and corrected.
+--
+-- Reconciliation checks compare totals calculated directly from source tables with totals calculated after aggregation. The query returns both values side by side for merchandise and settled payments so discrepancies can be investigated. Matching totals provide evidence that aggregation logic has not lost or duplicated data.
+--
+-- ### Findings That Should Block Publication
+--
+-- - Unmatched orders with invalid customer IDs.
+-- - Unmatched payment records with invalid order IDs.
+-- - Reconciliation totals that do not match.
+-- - Join fanout causing duplicated revenue or payment amounts.
+--
+-- ### Findings That May Be Documented For Investigation
+--
+-- - Missing customer attributes such as region.
+-- - Missing product categories.
+-- - Small numbers of unmatched reference records that do not affect the reported measures.
+-- - Data quality issues that are disclosed and do not materially change report conclusions.
+--
+-- Critical referential-integrity failures and reconciliation failures should generally block publication because they can make reported figures unreliable. Less severe data quality issues should be documented and investigated while clearly communicating their impact.
