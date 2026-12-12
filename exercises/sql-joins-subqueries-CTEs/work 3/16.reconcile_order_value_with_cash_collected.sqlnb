@@ -59,6 +59,8 @@ SELECT *
 FROM order_level_report;
 
 -- %% md
+
+-- %% md
 -- Pending and void payments are excluded because they do not represent cash that has been successfully collected. A pending payment may still fail or be cancelled, while a void payment has been invalidated and will not be received.
 --
 -- Therefore, only settled payments should be included when measuring collected cash. This ensures that the payment total reflects actual received funds rather than expected or cancelled transactions.
