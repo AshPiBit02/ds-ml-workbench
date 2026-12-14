@@ -30,6 +30,21 @@ rules.
 3. `30-variance-and-standard-deviation.py`
 4. `31-robust-summaries-and-outliers.py`
 
+## Setup and execution
+
+Install NumPy and run each example from the repository root:
+
+```bash
+python -m pip install numpy
+python notes/07-descriptive-statistics/28-population-sample-and-data-grain.py
+python notes/07-descriptive-statistics/29-mean-median-mode-and-quantiles.py
+python notes/07-descriptive-statistics/30-variance-and-standard-deviation.py
+python notes/07-descriptive-statistics/31-robust-summaries-and-outliers.py
+```
+
+The files use small illustrative lists so manual calculations can be checked
+against NumPy outputs.
+
 ## Core workflow
 
 ```text
